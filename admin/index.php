@@ -1527,6 +1527,7 @@ if (isset($_GET['generar_aleatorio'])) {
                         </div>
                     </div>
                 </div>
+            </div>
         </div>
     </div>
 
