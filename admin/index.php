@@ -180,8 +180,9 @@ $cursos = $pdo->query("
 
 // Obtener cursos normales (id_tipo = 1)
 $cursosNormales = $pdo->query("
-    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo
+    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo, sc.precio, sc.stripe_link
     FROM cursos c
+    LEFT JOIN socio_curso sc ON c.id = sc.id_curso AND sc.id_socio = 1
     WHERE c.id_tipo = 1 AND c.activo = 1 
     ORDER BY c.nombre
 ")->fetchAll();
@@ -431,6 +432,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
         $id_tipo = (int)($_POST['curso_tipo'] ?? 1); // 1=normal, 2=por_nivel
         $icono = trim($_POST['curso_icono'] ?? '');
         $activo = isset($_POST['curso_activo']) ? 1 : 0;
+        $precio = $_POST['curso_precio'] !== '' ? $_POST['curso_precio'] : null;
+        $stripe_link = trim($_POST['curso_stripe_link'] ?? '');
 
         if (!$nombre) {
             $error = 'Ingresa el nombre del curso.';
@@ -445,8 +448,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
                     $sql = "INSERT INTO cursos (nombre, descripcion, id_tipo, icono, activo) VALUES (?, ?, ?, ?, ?)";
                     $stmt = $pdo->prepare($sql);
                     $stmt->execute([$nombre, $descripcion, $id_tipo, $icono, $activo]);
+                    $id = $pdo->lastInsertId();
                     $mensaje = 'Curso creado.';
                 }
+
+                // Si es curso normal, guardar precio y link para el socio por defecto (SmPro = ID 1)
+                if ($id_tipo == 1 && $precio !== null && $stripe_link !== '') {
+                    $stmtSocio = $pdo->prepare("INSERT INTO socio_curso (id_socio, id_curso, precio, stripe_link) VALUES (1, ?, ?, ?) ON DUPLICATE KEY UPDATE precio = VALUES(precio), stripe_link = VALUES(stripe_link)");
+                    $stmtSocio->execute([$id, $precio, $stripe_link]);
+                }
+
                 header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=cursos');
                 exit;
             } catch (PDOException $e) {
@@ -1117,6 +1128,16 @@ if (isset($_GET['generar_aleatorio'])) {
                                         </div>
                                         <small class="text-muted">Ejemplos: fa-shield-alt, fa-user-circle, fa-mobile-alt, fa-tools, fa-laptop-code</small>
                                     </div>
+                                    <div id="precioCursoSection">
+                                        <div class="mb-3">
+                                            <label class="form-label">Precio (MXN) *</label>
+                                            <input type="number" step="0.01" class="form-control" name="curso_precio" id="cursoPrecio" placeholder="700.00">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">Link Stripe *</label>
+                                            <input type="url" class="form-control" name="curso_stripe_link" id="cursoStripeLink" placeholder="https://buy.stripe.com/...">
+                                        </div>
+                                    </div>
                                     <div class="mb-3 form-check form-switch">
                                         <input class="form-check-input" type="checkbox" name="curso_activo" id="cursoActivoCheck" checked>
                                         <label class="form-check-label" for="cursoActivoCheck">Activo</label>
@@ -1354,6 +1375,9 @@ if (isset($_GET['generar_aleatorio'])) {
                     </div>
                 </div>
             </div>
+
+            <!-- Pestaña Contenido / Correos -->
+            <div class="tab-pane fade <?= ($tabActiva === 'config') ? 'show active' : '' ?>" id="configuracion" role="tabpanel">
                 <div class="row">
                     <div class="col-lg-6">
                         <div class="card mb-4">
@@ -1503,6 +1527,7 @@ if (isset($_GET['generar_aleatorio'])) {
                         </div>
                     </div>
                 </div>
+            </div>
         </div>
     </div>
 
@@ -1569,6 +1594,8 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('cursoDescripcion').value = curso.descripcion || '';
             document.getElementById('cursoTipo').value = curso.id_tipo || 1;
             document.getElementById('cursoIcono').value = curso.icono || 'fa-book';
+            document.getElementById('cursoPrecio').value = curso.precio || '';
+            document.getElementById('cursoStripeLink').value = curso.stripe_link || '';
             document.getElementById('cursoActivoCheck').checked = curso.activo == 1;
             
             // Actualizar previsualización del icono
@@ -1593,8 +1620,14 @@ if (isset($_GET['generar_aleatorio'])) {
         function toggleIconoCurso() {
             const tipo = document.getElementById('cursoTipo').value;
             const iconoSection = document.getElementById('iconoSection');
+            const precioCursoSection = document.getElementById('precioCursoSection');
             if (iconoSection) {
                 iconoSection.style.display = tipo === '2' ? 'none' : 'block';
+            }
+            if (precioCursoSection) {
+                precioCursoSection.style.display = tipo === '2' ? 'none' : 'block';
+                document.getElementById('cursoPrecio').required = tipo === '1';
+                document.getElementById('cursoStripeLink').required = tipo === '1';
             }
         }
 

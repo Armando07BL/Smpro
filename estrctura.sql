@@ -16,7 +16,7 @@ SET time_zone = "+00:00";
 -- Tabla: tipos_curso
 --
 CREATE TABLE `tipos_curso` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(50) NOT NULL COMMENT 'normal | por_nivel',
   `descripcion` varchar(255) DEFAULT NULL,
   `activo` tinyint(1) DEFAULT 1
@@ -30,7 +30,7 @@ INSERT INTO `tipos_curso` (`id`, `nombre`, `descripcion`, `activo`) VALUES
 -- Tabla: niveles
 --
 CREATE TABLE `niveles` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(50) NOT NULL COMMENT 'Básico, Intermedio, Avanzado',
   `orden` int(11) DEFAULT 1 COMMENT 'Orden de visualización',
   `activo` tinyint(1) DEFAULT 1
@@ -45,7 +45,7 @@ INSERT INTO `niveles` (`id`, `nombre`, `orden`, `activo`) VALUES
 -- Tabla: cursos
 --
 CREATE TABLE `cursos` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(200) NOT NULL,
   `descripcion` text DEFAULT NULL,
   `id_tipo` int(11) DEFAULT 1 COMMENT 'FK a tipos_curso',
@@ -81,7 +81,7 @@ INSERT INTO `curso_nivel` (`id_curso`, `id_nivel`, `precio`, `stripe_link`) VALU
 -- Tabla: socios
 --
 CREATE TABLE `socios` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(100) NOT NULL,
   `activo` tinyint(1) DEFAULT 1,
   `fecha_creacion` timestamp NULL DEFAULT current_timestamp()
@@ -121,7 +121,7 @@ INSERT INTO `socio_curso` (`id_socio`, `id_curso`, `precio`, `stripe_link`) VALU
 -- Tabla: codigos
 --
 CREATE TABLE `codigos` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `codigo` varchar(50) NOT NULL,
   `id_socio` int(11) NOT NULL,
   `id_curso` int(11) NOT NULL,
@@ -137,7 +137,7 @@ CREATE TABLE `codigos` (
 -- Tabla: usuarios_admin
 --
 CREATE TABLE `usuarios_admin` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario` varchar(50) NOT NULL,
   `password_hash` varchar(255) NOT NULL,
   `nombre` varchar(100) DEFAULT NULL,

@@ -62,7 +62,8 @@ function renderizarCursosEnDOM() {
                             <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Certificado incluido</li>
                             <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Acceso de por vida</li>
                         </ul>
-                        <button class="btn btn-pagar mt-3" onclick="abrirModalPago('${curso.nombre}', ${JSON.stringify(curso).replace(/'/g, '&#39;')})">
+                        <div class="h4 text-success mb-3">${curso.precio ? '$' + Number(curso.precio).toLocaleString('es-MX') + ' MXN' : ''}</div>
+                        <button class="btn btn-pagar" onclick='abrirModalPago("${curso.nombre}", ${JSON.stringify(curso).replace(/"/g, "&quot;")})'>
                             <i class="fas fa-shopping-cart"></i> Comprar Ahora
                         </button>
                     </div>
@@ -421,6 +422,7 @@ function abrirModalPago(curso, datoCurso = null) {
     metodoPagoSeleccionado = '';
     usandoCodigoValido = false;
     datosCodigoValidado = null;
+    window.currentStripeLink = null;
     
     const selectSocio = document.getElementById('socioComercialSelect');
     if (selectSocio) selectSocio.value = '';
@@ -439,8 +441,17 @@ function abrirModalPago(curso, datoCurso = null) {
     if (datoCurso && datoCurso.socios && datoCurso.socios.length > 0) {
         poblarSelectSociosDelCurso(datoCurso.socios, datoCurso);
         document.getElementById('socioComercialSelect').parentElement.style.display = 'block';
+    } else if (datoCurso && datoCurso.precio && datoCurso.stripe_link) {
+        // Caso para cursos que ya traen precio y link (ej: cursos por nivel o normales con precio directo)
+        document.getElementById('socioComercialSelect').parentElement.style.display = 'none';
+        precioActual = Number(datoCurso.precio);
+        document.getElementById('precioTotal').textContent = `$${precioActual.toLocaleString('es-MX')} MXN`;
+        document.getElementById('btnConfirmarPago').disabled = false;
+
+        // Guardar link de stripe temporalmente
+        window.currentStripeLink = datoCurso.stripe_link;
     } else if (datoCurso && !datoCurso.tiene_socio) {
-        // Si el curso no tiene socio asignado, ocultarthe selector
+        // Si el curso no tiene socio asignado, ocultar el selector
         document.getElementById('socioComercialSelect').parentElement.style.display = 'none';
         mostrarSinSocioAsignado();
     } else {
@@ -814,8 +825,8 @@ function procesarPago(event) {
             return;
         }
     } else {
-        // Buscar link directo (cursos por nivel) o usar fallback
-        stripeLink = obtenerLinkNivel(cursoActual) || stripeLinks[cursoActual] || null;
+        // Buscar link directo (cursos por nivel o link temporal guardado) o usar fallback
+        stripeLink = window.currentStripeLink || obtenerLinkNivel(cursoActual) || stripeLinks[cursoActual] || null;
     }
     
     if (!stripeLink) {
