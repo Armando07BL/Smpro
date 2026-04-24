@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <!-- Required meta tags -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-1BmE4kWBq78iYhFldvKuhfTAU6auU8tT94WrHftjDbrCEXSU1oBoqyl2QvZ6jIW3" crossorigin="anonymous">
+
+    <title>SmPro</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+        integrity="sha512-1ycn6IcaQQ40/MKBW2W4Rhis/DbILU74C1vSrLJxCq57o941Ym01SwNsOMqvEBFlcgUa6xLiPY/NS5R+E6ztJQ=="
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <link rel="shortcut icon" href="img/favicon.png" type="image/x-icon">
+
+    <!-- jQuery CDN -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <!-- Slick CSS CDN -->
+    <link rel="stylesheet" type="text/css"
+        href="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick.min.css" />
+    <link rel="stylesheet" type="text/css"
+        href="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick-theme.min.css" />
+
+    <!-- Slick JS CDN -->
+    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick.min.js">
+    </script>
+
+</head>
+
+<!-- <a href="#" class="position-absolute bottom-0 end-0 p-5 pic">
+    <img src="img/whatsapp.webp" alt="">
+</a> -->
+
+<body>
+    <div class="cursor" id="cursor"></div>
+    <section>
+        <div class="container">
+            <div class="row align-items-center py-4">
+                <div class="col d-flex justify-content-between align-items-center">
+                    <img src="img/image1.png" alt="Logo" style="width: 250px; margin-right: 20px;"> 
+                    <nav class="navbar navbar-expand-lg navbar-light" style="background-color: transparent;"> 
+                        <a class="navbar-brand" href="https://smpro.mx">Inicio</a>
+                        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                            <span class="navbar-toggler-icon"></span>
+                        </button>
+                        <div class="collapse navbar-collapse" id="navbarNav">
+                            <ul class="navbar-nav ms-auto">
+                                <li class="nav-item mx-2">
+                                    <a class="nav-link" href="#Servicios">Servicios</a>
+                                </li>
+                                <li class="nav-item mx-2">
+                                    <a class="nav-link" href="#contactModal" data-bs-toggle="modal">Contacto</a>
+                                </li>
+                                <li class="nav-item mx-2">
+                                    <a class="nav-link openPopup" href="#popup">Avisos</a>
+                                </li>
+                                <li class="nav-item mx-2">
+                                    <a class="nav-link" href="https://smpro.mx/registro_cursos.html">Cursos</a>
+                                </li>
+                            </ul>
+                        </div>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="banner">
+        <div class="container">
+            <div class="row">
+                <div class="col-12 d-flex flex-wrap align-items-center my-5">
+                    <div class="col-12 col-md-6 my-3">
+                        <h1 class="display-2 fw-bold mb-4">Impulsa tu empresa con nuestros servicios especializados</h1>
+                        <p class="mb-5">Transformamos tu empresa con nuestra experiencia en gestión de proyectos,
+                            calidad, desarrollo humano, tecnología avanzada, colaboraciones estratégicas y educación
+                            integral</p>
+                        <!-- <a href="#services" class="cta-button"><button class="btn btn-warning btn-lg">Descubre Nuestros
+                                Servicios</button></a> -->
+                        <a href="#contactModal" class="cta-button" data-bs-toggle="modal">
+                            <span class="circle"></span>
+                            <i class="fas fa-arrow-right"></i>
+                            <button class="btn-smpro" >
+                                Mejora tu Negocio Hoy
+                            </button>
+                        </a>
+                        <!-- <a href="#start" class="cta-button">¡Empieza Ahora!</a> -->
+                    </div>
+                    <div class="col-12 col-md-6 my-3">
+                        <img src="img/original.webp" alt="" class="elemento-animado">
+                    </div>
+                    <div class="lightbox" id="popup">
+                        <div class="popup-content">
+                            <span class="close" id="closePopup">×</span>
+                            <img src="img/SMPRO1.webp" alt="popup" id="popupImage" style="cursor: pointer;">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <div class="container">
+            <div class="row">
+                <div class="card card-container rounded-3 p-4 my-5 " style="background: #f9f9f9;">
+                    <div class="col-12 d-flex flex-wrap align-items-center">
+                        <div class="col-12 col-lg-6">
+                            <h2 class="display-6 text-center text-lg-start fw-bold">Descubre nuestras áreas estratégicas
+                                para tu crecimiento empresarial
+                            </h2>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <div class="mb-5 mt-2">
+                                <p>Exploramos y fortalecemos cuatro áreas estratégicas fundamentales para tu empresa:
+                                    proyectos innovadores que transforman ideas en resultados tangibles, estándares de
+                                    calidad que garantizan fiabilidad y excelencia en cada servicio, colaboraciones
+                                    estratégicas que potencian sinergias y maximizan impactos positivos, y programas
+                                    educativos diseñados para impulsar el desarrollo profesional y personal de tu
+                                    equipo.
+                                </p>
+                            </div>
+                            <div>
+                                <a href="#contactModal" class="cta-button" data-bs-toggle="modal">
+                                    <span class="circle"></span>
+                                    <i class="fas fa-arrow-right"></i>
+                                    <button class="btn-smpro">
+                                        Mejora tu Negocio Hoy
+                                    </button>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 d-flex flex-wrap justify-content-between mt-5">
+                        <div class="col-12 col-lg-3 p-2">
+                            <div class="card h-100">
+                                <div class="card-body text-center text-center">
+                                    <h6 class="card-title text-center">Proyectos</h6>
+                                    <img src="img/proyecto1.webp" alt="" class="img-proyectos">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-3 p-2">
+                            <div class="card h-100">
+                                <div class="card-body text-center">
+                                    <h6 class="card-title text-center">Calidad</h6>
+                                    <img src="img/calidad1.webp" alt="" class="img-proyectos">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-3 p-2">
+                            <div class="card h-100">
+                                <div class="card-body text-center">
+                                    <h6 class="card-title text-center">Sinergia</h6>
+                                    <img src="img/sinergia1.webp" alt="" class="img-proyectos">
+
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-3 p-2">
+                            <div class="card h-100">
+                                <div class="card-body text-center">
+                                    <h6 class="card-title text-center">Educación</h6>
+                                    <img src="img/educacion.webp" alt="" class="img-proyectos">
+
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+    </section>
+    <section>
+        <div class="container">
+            <div class="row">
+                <div class="col-12 d-flex mt-5">
+                    <div id="Servicios" class="col-lg-6 col-12">
+                        <h2 class="display-6 text-center text-lg-start fw-bold">Servicios Profesionales que Transforman
+                            tu Negocio y Aceleran tu
+                            Crecimiento</h2>
+                    </div>
+                    <!-- <div class="col-6 position-relative d-flex justify-content-end align-items-end">
+                        <div class="bg-success">
+                            <button class="btn btn-success" id="prevBtn">
+                                <- </button> <button class="btn btn-success" id="nextBtn"> ->
+                            </button>
+                        </div>
+                    </div> -->
+                </div>
+
+
+                <div class="slider slider-nav col-12 mt-5">
+                    <div class="card-container">
+                        <div class="card h-100 rounded-3 text-center" style="border-radius: 20px!important;">
+                            <div class="card-body p-5">
+                                <div class="card-title pt-4 pb-1">
+                                    <h4>Soporte Técnico a Equipos, Periféricos y Redes</h4>
+                                </div>
+                                <small>Mantén todos tus equipos, periféricos y redes funcionando sin problemas con
+                                    nuestro soporte técnico especializado. Resolvemos cualquier problema rápidamente
+                                    para que no pierdas tiempo valioso. Nuestro servicio asegura que siempre
+                                    tendrás ayuda cuando la necesites, manteniendo tu información segura y tu red
+                                    confiable.
+
+                                </small>
+                                <div class="d-flex">
+                                    <img src="img/soporte.webp" alt="">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-container">
+                        <div class="card h-100 rounded-3 text-center" style="border-radius: 20px!important;">
+                            <div class="card-body p-5">
+                                <div class="card-title pt-4 pb-1">
+                                    <h4>Consultoría en Operaciones y Gestión de Proyectos</h4>
+                                </div>
+                                <small>Te ayudamos a planificar, ejecutar y finalizar tus
+                                    proyectos de manera eficiente, reduciendo costos y aumentando la productividad. Con
+                                    nuestras estrategias personalizadas, mejorarás cada aspecto de tus operaciones,
+                                    asegurándote de que cada proyecto se complete a tiempo y dentro del presupuesto.
+
+                                </small>
+                                <div class="d-flex">
+                                    <img src="img/gestion.webp" alt="">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-container">
+                        <div class="card h-100 rounded-3 text-center" style="border-radius: 20px!important;">
+                            <div class="card-body p-5">
+                                <div class="card-title pt-4 pb-1">
+                                    <h4>Normalización de modelos de negocio y sinergias estratégicas</h4>
+                                </div>
+                                <small>Establece una base sólida para tu empresa con la normalización de modelos de
+                                    negocio y crea sinergias estratégicas que impulsan el crecimiento. Te ayudamos a
+                                    unificar y optimizar tus procesos empresariales, garantizando coherencia y
+                                    eficiencia en todas tus operaciones. Alinea tus
+                                    objetivos y recursos, maximizando el rendimiento y obteniendo ventajas competitivas.
+
+                                </small>
+                                <div class="d-flex">
+                                    <img src="img/sinergias.webp" alt="">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-container">
+                        <div class="card h-100 rounded-3 text-center" style="border-radius: 20px!important;">
+                            <div class="card-body p-5">
+                                <div class="card-title pt-4 pb-1">
+                                    <h4>Solución de problemas a través del análisis y diseño de sistemas</h4>
+                                </div>
+                                <small>Identificamos los problemas clave y desarrollamos soluciones efectivas para
+                                    optimizar tus procesos y tecnologías. Nuestro enfoque integral garantiza que cada
+                                    sistema funcione de manera eficiente y cohesiva, eliminando obstáculos y mejorando
+                                    la productividad.</small>
+                                <div class="d-flex">
+                                    <img src="img/soluciones.webp" alt="">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-container">
+                        <div class="card h-100 rounded-3 text-center" style="border-radius: 20px!important;">
+                            <div class="card-body p-5">
+                                <div class="card-title pt-4 pb-1">
+                                    <h4>Capacitación en ofimática, proyectos académicos tradicionales y digitales</h4>
+                                </div>
+                                <small>Domina la ofimática y perfecciona tus habilidades en proyectos académicos
+                                    tradicionales y digitales con nuestra capacitación especializada. Desde el uso
+                                    eficiente de herramientas como Word, Excel y PowerPoint, hasta la creación y gestión
+                                    de proyectos académicos en entornos digitales, te proporcionamos el conocimiento
+                                    necesario para destacarte.</small>
+                                <div class="d-flex">
+                                    <img src="img/capacitacion.webp" alt="">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-12 d-flex flex-wrap align-items-center my-5">
+
+                    <div class="col-lg-6 col-12">
+
+                        <h2 class="display-6 mb-4 text-lg-start fw-bold">Descubre Nuestros Servicios Exclusivos para
+                            Potenciar
+                            Tu Vida </h2>
+                        <p>Explora nuestra selección de servicios adicionales diseñados para enriquecer tu experiencia y
+                            potenciar tu vida personal y profesional: </p>
+                        <div class="d-flex mb-4">
+                            <ul>
+                                <li><span class="rounded-circle p-2"></span>Taller de Lectura</li>
+                                <li><span class="rounded-circle p-2"></span>Ventas y Reparaciones</li>
+                                <li><span class="rounded-circle p-2"></span>Cursos Personalizados</li>
+                            </ul>
+                            <!-- <ul>
+                                <li><span class="rounded-circle p-2">4</span>Lorem, ipsum.</li>
+                                <li><span class="rounded-circle p-2">5</span>Lorem ipsum dolor sit.</li>
+                            </ul> -->
+                        </div>
+                    </div>
+                    <div class="col-lg-6 col-12">
+                        <img src="img/img2.webp" alt="">
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="container">
+        <div class="row">
+            <div class="col-12 d-flex flex-wrap align-items-center my-5">
+                <div class="col-12 col-md-6 my-3">
+                    <p class="display-6 fw-bold mb-4">SmPro. Soluciones tangibles.</p>
+                    <p class="mb-5">Clientes que han certificado nuestros servicios.</p>
+                </div>
+                <div class="col-12 col-md-6 my-3">
+                    <div class="hex-container">
+                        <div class="hex-row">
+                          <a href="https://danmaquinaria.com/" target="_blank" class="hexagon">
+                              <img alt="Dan Maquinaria" height="86" src="/img/Dan.webp" width="100"/>
+                          </a>
+                          <a href="https://todocuidado.com/" target="_blank" class="hexagon">
+                              <img alt="Todo Cuidado y Calidad" height="86" src="/img/Cuidado.webp" width="100"/>
+                          </a>
+                          <a href="https://millanconsulting.us/" target="_blank" class="hexagon">
+                              <img alt="Millán Consulting & Training" height="86" src="/img/Millan.webp" width="100"/>
+                          </a>
+                          <a href="https://soniaprinchos.com/" target="_blank" class="hexagon">
+                              <img alt="Sonia Princhos" height="86" src="/img/Sonia.webp" width="100"/>
+                          </a>
+                        </div>
+                        <div class="hex-row even">
+                          <a href="https://napoles49.com/" target="_blank" class="hexagon">
+                              <img alt="Napoles" height="86" src="/img/Napoles.webp" width="100"/>
+                          </a>
+                          <a href="https://mecsis.com/" target="_blank" class="hexagon">
+                              <img alt="Mecsis" height="86" src="/img/Mecsis.webp" width="100"/>
+                          </a>
+                          <a href="https://mapachedigital.com/" target="_blank" class="hexagon">
+                              <img alt="Mapache" height="86" src="/img/Mapache.webp" width="100"/>
+                          </a>
+                          <a href="https://falafelito.com/" target="_blank" class="hexagon">
+                              <img alt="falafelito" height="86" src="/img/Falafelito.webp" width="100"/>
+                          </a>
+                        </div>
+                        <div class="hex-row">
+                          <a href="https://ventadegaragesolestelar.com/" target="_blank" class="hexagon">
+                              <img alt="Sol Estelar" height="86" src="/img/garage.webp" width="100"/>
+                          </a>
+                          <a href="https://sma-soluciones.com/" target="_blank" class="hexagon">
+                              <img alt="SMA Soluciones" height="86" src="/img/sma-logo.webp" width="100"/>
+                          </a>
+                         <a href="https://www.facebook.com/groups/823918562936434" target="_blank" class="hexagon">
+                              <img alt="Club de lectura" height="86" src="/img/Lectura.webp" width="100"/>
+                          </a>
+                          <a href="https://www.instagram.com/magique_experiences" target="_blank" class="hexagon">
+                              <img alt="Magic exoperience" height="86" src="/img/ME.webp" width="100"/>
+                          </a>
+                        </div>
+                        <div class="hex-row even">
+                          <a href="https://www.facebook.com/share/fXX5bs9UDjsPix2G/" target="_blank" class="hexagon">
+                              <img alt="Somos instantess" height="86" src="/img/somos.webp" width="100"/>
+                          </a>
+                          <a href="https://www.facebook.com/profile.php?id=61556466155155&locale=es_LA" target="_blank" class="hexagon">
+                              <img alt="Formando Empresarias" height="86" src="/img/FE.webp" width="100"/>
+                          </a>
+                          <a href="https://www.pasteleriaslaera.com.mx/" target="_blank" class="hexagon">
+                              <img alt="Pastelerias La Era" height="86" src="/img/Era.webp" width="100"/>
+                          </a>
+                          <a href="https://www.carso.com.mx/" target="_blank" class="hexagon">
+                              <img alt="Grupo Carso" height="86" src="/img/grupo.webp" width="100"/>
+                          </a>
+                        </div>
+                        <div class="hex-row">
+                          <a href="https://www.zapata.com.mx/agencias-ford/" target="_blank" class="hexagon">
+                              <img alt="zapata" height="86" src="/img/zapata.webp" width="100"/>
+                          </a>
+                          <a href="https://www.youtube.com/@Ataraxia2025/" target="_blank" class="hexagon">
+                              <img alt="Clubes de lectura" height="86" src="/img/Clubes.webp" width="100"/>
+                          </a>
+                         
+                          <a href="https://doctoracomo.com/" target="_blank" class="hexagon">
+                              <img alt="Doctora Como" height="86" src="/img/como.webp" width="100"/>
+                          </a>
+                          <a href="http://juanmillan.org/" target="_blank" class="hexagon">
+                              <img alt="Juan Millan" height="86" src="/img/juan.webp" width="100"/>
+                          </a>
+                        </div>
+                      </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <footer class="py-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4 col-12 mb-4">
+                    <img src="img/image1.webp" alt="" style="width: 250px;" class="mb-4">
+                    <br>
+                    <p class="fs-5">Soluciones Minimalistas en Proyectos</p>
+                    
+                    <p class="fs-5">Explora una gama de servicios adicionales diseñados para enriquecer tu día a día y fortalecer tus habilidades.</p>
+                </div>
+                <div class="col-lg-4 col-12 mb-4">
+                    <h5 class="mb-4">Menú</h5>
+                    <ul class="list-unstyled">
+                        <li class="mb-2"><a href="https://smpro.mx">Inicio</a></li>
+                        <li class="mb-2"><a href="#Servicios">Servicios</a></li>
+                        <li class="mb-2"><a href="#contactModal" data-bs-toggle="modal">Contacto</a></li>
+                        <li class="mb-2"><a href="#popup" class="openPopup">Avisos</a></li>
+                        <li class="mb-2"><a href="https://smpro.mx/registro_cursos.html">Cursos</a></li>
+                    </ul>
+                </div>
+                <div class="col-lg-4 col-12">
+                    <p>Mantén el contacto y sé parte de nuestra comunidad.</p>
+                    <div class="mb-4">
+                        <a itemprop="email" href="mailto:contacto@smpro.mx" style="font-size: 24px;">contacto@smpro.mx</a>
+                                <!--<input type="text" class="form-control" placeholder="Recipient's username"
+                                aria-label="Recipient's username" aria-describedby="basic-addon2">
+                            <span class="input-group-text" id="basic-addon2">@example.com</span>-->
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <div class="col">
+                                <p>redes: </p>
+                            </div>
+                            <div class="col-10">
+                                <ul class="d-flex justify-content-between list-unstyled">
+                                    <li><a href="https://www.facebook.com/SmPro.Tics"
+                                            target="_blank">
+                                            <i class="fab fa-facebook-f"></i>
+                                        </a></li>
+                                        <li><a href="https://www.instagram.com/SmPro_Tic" target="_blank">
+                                            <i class="fab fa-instagram"></i>
+                                        </a></li>
+                                    <li><a href="https://www.linkedin.com/in/smpro-soluciones-minimalistas-en-proyectos-818159249/"
+                                            target="_blank">
+                                            <i class="fab fa-linkedin-in"></i>
+                                        </a></li>
+                                    <li><a href="https://wa.me/5215570680668?text=Hola%20¿De%20qué%20constan%20los%20cursos?"
+                                            target="_blank">
+                                            <i class="fab fa-whatsapp"></i>
+                                        </a></li>
+                                    <li><a href="https://todoaporta.org/" target="_blank">
+                                            <i class="fab fa-etsy"></i>
+                                        </a></li>
+                                </ul>
+                            </div>
+                        </div>
+                </div>
+                <div class="row justify-content-center">
+                    <div class="col-12 text-center mt-4">
+                        <a href="Doc/aviso-legal-smpro-2025.pdf" target="_blank" class="me-3">Aviso Legal</a> 
+                        <a href="Doc/politica-de-privacidad-smpro-2025.pdf" target="_blank" class="ms-3">Política de Privacidad</a>
+                        <a href="https://todoaporta.org/smpro/index.php" target="_blank" class="ms-3">Intranet</a>
+                    </div>
+                </div>
+                    <div class="row justify-content-center">
+                        <div class="col-12">
+                            <p class="text-center mt-4">Copyright© ®<span id="year"></span> Todos los derechos reservados. SmPro</p>
+                        </div>
+                    </div>
+            </div>
+        </div>
+    </footer>         
+    <div class="container">
+        <div class="modal fade" id="contactModal" tabindex="-1" aria-labelledby="contactModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-xl">
+                <div class="modal-content d-flex flex-row p-4">
+                    <div class="d-flex flex-column w-50 position-relative">
+                        <div class="modal-header pt-5">
+                            <h3 class="modal-title fw-bold lh-1 fs-1" id="contactModalLabel">
+                                Bienvenido a (S<sub>m</sub>Pro)<sup>TIC´s</sup>
+                                <br />
+                                <span class="fs-6 fw-normal"> ¿Listo para empezar? Proporciona tus datos y nos pondremos en contacto contigo.</span>
+                            </h3>
+                        </div>
+                        <div class="modal-body flex-grow-1">
+                            <form id="contactForm" action="EnviarForm.php" method="post">
+                                <div class="mb-3">
+                                    <input type="text" class="form-control" name="nombre" required placeholder="Nombre"/>
+                                </div>
+                                <div class="mb-3">
+                                    <input type="email" class="form-control" name="correo" required placeholder="Correo Electrónico"/>
+                                </div>
+                                <div class="mb-3">
+                                    <input type="tel" class="form-control" name="numero" required placeholder="Número de Teléfono"/>
+                                </div>
+                                <div class="d-flex justify-content-center mt-5">
+                                    <button type="submit" class="btn btn-dark w-75">Enviar</button>
+                                </div>
+                                <div class="social-icons mt-3 text-center mt-5">
+                                    <a href="https://www.facebook.com/SmPro.Tics" target="_blank">
+                                        <i class="fab fa-facebook-f" style="font-size: 2em; margin: 0 10px;"></i>
+                                    </a>
+                                    <a href="https://www.instagram.com/SmPro_Tic" target="_blank">
+                                        <i class="fab fa-instagram" style="font-size: 2em; margin: 0 10px;"></i>
+                                    </a>
+                                    <a href="https://www.linkedin.com/in/smpro-soluciones-minimalistas-en-proyectos-818159249/" target="_blank">
+                                        <i class="fab fa-linkedin-in" style="font-size: 2em; margin: 0 10px;"></i>
+                                    </a>
+                                    <a href="https://wa.me/5215570680668?text=Hola%20¿De%20qué%20constan%20los%20cursos?" target="_blank"> 
+                                        <i class="fab fa-whatsapp" style="font-size: 2em; margin: 0 10px;"></i>
+                                    </a>
+                                    <a href="https://todoaporta.org/" target="_blank">
+                                        <i class="fab fa-etsy" style="font-size: 2em; margin: 0 10px;"></i>
+                                    </a>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close position-absolute top-0 end-0 p-1" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <div class="w-50">
+                        <img src="img/img-modal-form.webp" class="img-fluid h-100" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>      
+    <!-- Optional JavaScript; choose one of the two! -->
+
+    <!-- Option 1: Bootstrap Bundle with Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-ka7Sk0Gln4gmtz2MlQnikT1wXgYsOg+OMhuP+IlRH9sENBO0LRn5q+8nbTov4+1p" crossorigin="anonymous">
+    </script>
+
+    <script>
+        document.getElementById('year').textContent = new Date().getFullYear();
+        
+        document.addEventListener('mousemove', function (e) {
+            var cursor = document.getElementById('cursor');
+            var posX = e.pageX;
+            var posY = e.pageY;
+
+            // Mover el cursor gradualmente hacia la posición del mouse
+            var moveCursor = function () {
+                var currentX = parseInt(cursor.style.left || 0, 0);
+                var currentY = parseInt(cursor.style.top || 0, 0);
+                var diffX = (posX - currentX) /
+                    5; // Ajusta el divisor para cambiar la velocidad de movimiento
+                var diffY = (posY - currentY) /
+                    5; // Ajusta el divisor para cambiar la velocidad de movimiento
+                cursor.style.left = (currentX + diffX) + 'px';
+                cursor.style.top = (currentY + diffY) + 'px';
+
+                // Continuar moviendo hasta alcanzar la posición del mouse
+                if (Math.abs(diffX) > 1 || Math.abs(diffY) > 0) {
+                    requestAnimationFrame(moveCursor); // Animar movimiento usando requestAnimationFrame
+                }
+            };
+
+            // Llamar a la función para iniciar el movimiento gradual
+            moveCursor();
+        });
+
+        // CAROUSEL
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            const carouselContainer = document.getElementById('carouselContainer');
+            const cardContainers = document.querySelectorAll('.card-container');
+            let currentIndex = 0;
+
+            function updateCarousel() {
+                const cardWidth = cardContainers[0].clientWidth; // Width of card only
+                const marginRight = parseInt(window.getComputedStyle(cardContainers[0])
+                    .marginRight); // Margin right of card
+                const totalWidth = cardWidth + marginRight; // Total width including margin
+                const offset = -currentIndex * totalWidth;
+                carouselContainer.style.transform = `translateX(${offset}px)`;
+            }
+
+            prevBtn.addEventListener('click', function () {
+                if (currentIndex > 0) {
+                    currentIndex--;
+                    updateCarousel();
+                }
+            });
+
+            nextBtn.addEventListener('click', function () {
+                if (currentIndex < cardContainers.length - Math.floor(carouselContainer.clientWidth /
+                        cardContainers[0].clientWidth)) {
+                    currentIndex++;
+                    updateCarousel();
+                }
+            });
+
+            updateCarousel(); // Initial update
+        });
+
+
+
+        $('.slider-nav').slick({
+            slidesToShow: 3,
+            slidesToScroll: 1,
+            asNavFor: '',
+            dots: true,
+            focusOnSelect: true,
+            autoplay: true, // Habilita el autoplay
+            autoplaySpeed: 3000, // Velocidad en milisegundos entre slides
+            responsive: [{
+                    breakpoint: 1000,
+                    settings: {
+                        slidesToShow: 2,
+                        slidesToScroll: 1
+                    }
+                },
+                {
+                    breakpoint: 800,
+                    settings: {
+                        slidesToShow: 1,
+                        slidesToScroll: 1
+                    }
+                }
+            ]
+        });
+
+
+        $('a[data-slide]').click(function (e) {
+            e.preventDefault();
+            var slideno = $(this).data('slide');
+            $('.slider-nav').slick('slickGoTo', slideno - 1);
+        });
+    </script>
+    <!-- Option 2: Separate Popper and Bootstrap JS -->
+    <!--
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.10.2/dist/umd/popper.min.js" integrity="sha384-7+zCNj/IqJ95wo16oMtfsKbZ9ccEh31eOz1HGyDuCQ6wgnyJNSYdrPa03rtR1zdB" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.min.js" integrity="sha384-QJHtvGhmr9XOIpI6YVutG+2QOK9T+ZnN4kzFN1RtK3zEFEIsxhlmWl5/YESvpZ13" crossorigin="anonymous"></script>
+    -->
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+
+    // Mostrar popup al cargar la página
+    document.getElementById("popup").classList.add("active");
+
+    // Botón cerrar
+    document.getElementById("closePopup").addEventListener("click", function () {
+      document.getElementById("popup").classList.remove("active");
+    });
+// Redirigir al hacer clic en la imagen
+  document.getElementById("popupImage").onclick = function() {
+    window.open("https://smpro.mx/registro_cursos.html", "_blank");
+  };
+    // Cerrar popup al hacer clic en el fondo oscuro (fuera del contenido)
+    document.getElementById("popup").addEventListener("click", function(e) {
+      // Solo cerrar si el clic fue directamente en el lightbox (fondo), no en el contenido
+      if (e.target === this) {
+        this.classList.remove("active");
+      }
+    });
+
+    // Abrir popup (navbar, footer o cualquier enlace con class="openPopup")
+    document.querySelectorAll(".openPopup").forEach(function(btn){
+      btn.addEventListener("click", function(e) {
+        e.preventDefault();
+        document.getElementById("popup").classList.add("active");
+      });
+    });
+
+  });
+</script>
+</body>
+
+</html>

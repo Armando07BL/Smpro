@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-1BmE4kWBq78iYhFldvKuhfTAU6auU8tT94WrHftjDbrCEXSU1oBoqyl2QvZ6jIW3" crossorigin="anonymous">
+    <title>Cursos - SmPro</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+        integrity="sha512-1ycn6IcaQQ40/MKBW2W4Rhis/DbILU74C1vSrLJxCq57o941Ym01SwNsOMqvEBFlcgUa6xLiPY/NS5R+E6ztJQ=="
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="shortcut icon" href="img/favicon.png" type="image/x-icon">
+    <script type="module" src="https://unpkg.com/@splinetool/viewer@1.9.28/build/spline-viewer.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link rel="stylesheet" type="text/css"
+        href="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick.min.css" />
+    <link rel="stylesheet" type="text/css"
+        href="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick-theme.min.css" />
+    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick.min.js">
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Roboto", sans-serif;
+        }
+
+        body {
+            overflow-x: hidden;
+        }
+
+        .curso-card {
+            transition: 0.2s ease-in-out;
+            cursor: pointer;
+            position: relative;
+            border: 2px solid transparent;
+        }
+        
+        .curso-card:hover {
+            transition: 0.2s ease-in-out;
+            background: #ededed !important;
+            transform: translateY(-5px);
+        }
+        
+        .curso-icon-circle {
+            width: 80px;
+            height: 80px;
+            background: #4bc712;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 2rem;
+            margin: 0 auto 20px;
+        }
+
+        .master-class-badge {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 25px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .price-badge {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #4bc712;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .btn-masterclass {
+            background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);
+            border: none;
+            color: white;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .btn-masterclass:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+            color: white;
+        }
+
+        .btn-pagar {
+            background: #4bc712;
+            border: none;
+            color: white;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .btn-pagar:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(75, 199, 18, 0.4);
+            background: #3da110;
+            color: white;
+        }
+
+        .nivel-selector {
+            display: flex;
+            gap: 10px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .nivel-option {
+            padding: 10px 20px;
+            border: 2px solid #ddd;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: 0.3s;
+            background: white;
+        }
+
+        .nivel-option:hover {
+            border-color: #4bc712;
+            background: #f0f9ec;
+        }
+
+        .nivel-option.active {
+            background: #4bc712;
+            color: white;
+            border-color: #4bc712;
+        }
+
+        /* Modal styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 500px;
+            width: 100%;
+            position: relative;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 20px;
+        }
+
+        .payment-methods {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+
+        .payment-option {
+            flex: 1;
+            min-width: 120px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .payment-option:hover {
+            border-color: #4bc712;
+            background: #f0f9ec;
+        }
+
+        .payment-option.selected {
+            border-color: #4bc712;
+            background: #4bc712;
+            color: white;
+        }
+
+        .payment-option i {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        /* Calendario */
+        .calendar-section {
+            background: #f9f9f9;
+            padding: 40px 0;
+        }
+
+        .calendar-container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .event-item {
+            background: white;
+            border-left: 4px solid #4bc712;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: 0.3s;
+        }
+
+        .event-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .event-date {
+            display: inline-block;
+            background: #4bc712;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+        }
+
+        .event-time {
+            color: #666;
+            font-size: 0.95rem;
+            margin-left: 10px;
+        }
+
+        .badge-custom{
+            background-color: #4bc712 !important;
+            color: #fff;
+        }
+
+        /* Socio Comercial */
+        .socio-toggle {
+            background: none;
+            border: none;
+            color: #666;
+            font-size: 0.85rem;
+            cursor: pointer;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            text-decoration: underline dotted;
+            transition: color 0.2s;
+        }
+        .socio-toggle:hover {
+            color: #4bc712;
+        }
+        .socio-toggle i {
+            font-size: 0.75rem;
+            transition: transform 0.3s;
+        }
+        .socio-toggle.open i {
+            transform: rotate(180deg);
+        }
+        .socio-panel {
+            display: none;
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 8px;
+        }
+        .socio-panel.visible {
+            display: block;
+        }
+        .socio-options {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .socio-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            background: white;
+            transition: 0.25s;
+            font-size: 0.9rem;
+        }
+        .socio-option:hover {
+            border-color: #4bc712;
+            background: #f0f9ec;
+        }
+        .socio-option.active {
+            border-color: #4bc712;
+            background: #4bc712;
+            color: white;
+        }
+        .socio-option input[type="radio"] {
+            display: none;
+        }
+        .socio-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 2px solid #aaa;
+            flex-shrink: 0;
+            transition: 0.2s;
+        }
+        .socio-option.active .socio-dot {
+            background: white;
+            border-color: white;
+        }
+        
+        /* Estilos para pestañas de cursos */
+        .nav-pills .nav-link {
+            color: #333;
+            background-color: #f8f9fa;
+            border: 2px solid #ddd;
+            padding: 12px 25px;
+            margin: 0 10px;
+            border-radius: 25px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        .nav-pills .nav-link:hover {
+            background-color: #e9ecef;
+            border-color: #4bc712;
+        }
+        .nav-pills .nav-link.active {
+            background-color: #4bc712;
+            border-color: #4bc712;
+            color: white;
+        }
+        .nav-pills .nav-link i {
+            margin-right: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="cursor" id="cursor"></div>
+    
+    <!-- Header / Navbar -->
+    <section>
+        <div class="container">
+            <div class="row align-items-center py-4">
+                <div class="col d-flex justify-content-between align-items-center">
+                    <img src="img/image1.png" alt="Logo" style="width: 250px; margin-right: 20px;"> 
+                    <nav class="navbar navbar-expand-lg navbar-light" style="background-color: transparent;"> 
+                        <a class="navbar-brand" href="index.html">Inicio</a>
+                        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                            <span class="navbar-toggler-icon"></span>
+                        </button>
+                        <div class="collapse navbar-collapse" id="navbarNav">
+                            <ul class="navbar-nav ms-auto">
+                                <li class="nav-item mx-2">
+                                    <a class="nav-link" href="#cursos">Cursos</a>
+                                </li>
+                            </ul>
+                        </div>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Banner Section -->
+    <section id="banner">
+        <div class="container">
+            <div class="row">
+                <div class="col-12 d-flex flex-wrap align-items-center my-5">
+                    <div class="col-12 col-md-6 my-3">
+                        <h1 class="display-2 fw-bold mb-4">Capacítate para la Vida Digital</h1>
+                        <p class="mb-5">
+                          Cursos prácticos, 100% en línea y diseñados para personas como tú. ¡Elige tu camino de aprendizaje!
+                          <br>
+                          <strong>Cursos especializados para adultos mayores, tecnofóbicos y/o personas con poco uso en herramientas digitales.</strong>
+                        </p>
+                        <div class="d-flex flex-wrap gap-3 mb-4">
+                            <span class="badge badge-custom p-3"><i class="fas fa-laptop"></i> 100% En Línea</span>
+                            <span class="badge badge-custom p-3"><i class="fas fa-video"></i> Sesiones en Vivo por Zoom</span>
+                            <span class="badge badge-custom p-3"><i class="fas fa-users"></i> Individual o Grupal</span>
+                        </div>
+                        <a href="#cursos" class="cta-button">
+                            <span class="circle"></span>
+                            <i class="fas fa-arrow-right"></i>
+                            <button class="btn-smpro">
+                                Ver Cursos Disponibles
+                            </button>
+                        </a>
+                    </div>
+                    <div class="col-12 col-md-6 my-3">
+                        <div style="width: 100%; position: relative;">
+                            <canvas id="canvas3d"></canvas>
+                            <div id="loadingSpline" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: none;">
+                                <div class="spinner-border text-success" role="status">
+                                    <span class="visually-hidden">Cargando...</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Cursos Disponibles -->
+    <section id="cursos" class="py-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-12 text-center mb-5">
+                    <h2 class="display-6 fw-bold">Nuestros Cursos Disponibles</h2>
+                    <p class="mt-3">Selecciona el curso que más te interese</p>
+                </div>
+
+                <!-- MASTER CLASS GRATUITA -->
+                <div class="col-12 col-lg-12 p-2 mb-4">
+                    <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
+                        <span class="master-class-badge"><i class="fas fa-gift"></i> GRATIS - Master Class</span>
+                        <div class="card-body">
+                            <div class="row align-items-center">
+                                <div class="col-md-2 text-center">
+                                    <div class="curso-icon-circle" style="background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);">
+                                        <i class="fas fa-star"></i>
+                                    </div>
+                                </div>
+                                <div class="col-md-7">
+                                    <h3 class="card-title mb-3 masterclass-card-title">Master Class: Primeros auxilios en TI -ver 3</h3>
+                                    <p class="text-muted mb-2" id="masterClassDateTime"><strong>Fecha:</strong> <span id="masterClassDate">29 Abril 2026</span> | <strong>Horario:</strong> <span id="masterClassTime">18:00 - 20:00 hrs</span></p>
+                                    <p id="masterClassDescription">Descubre las herramientas esenciales para tu evolución digital. Una sesión especial completamente gratuita.</p>
+                                    <ul class="list-unstyled mt-3">
+                                        <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Duración: <span id="masterClassDuration">90 minutos</span></li>
+                                        <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Certificado de asistencia</li>
+                                        <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Material descargable</li>
+                                        <li class="mb-2"><i class="fas fa-check text-success me-2"></i><span id="masterClassModalidad">Modalidad: Zoom en vivo</span></li>
+                                    </ul>
+                                    <div class="alert alert-info p-3 mt-3" role="alert" style="border-radius: 12px;">
+                                        <strong>Importante:</strong> Al registrarte recibirás un correo de confirmación con la liga de acceso a la Master Class. Si no lo recibes, revisa tu buzón de spam o correo no deseado.
+                                    </div>
+                                </div>
+                                <div class="col-md-3 text-center">
+                                    <button class="btn btn-masterclass" onclick="abrirModalMasterClass()">
+                                        <i class="fas fa-user-plus"></i> Registrarme Gratis
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pestañas para tipos de cursos -->
+                <ul class="nav nav-pills mb-4 justify-content-center" id="cursosTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="normales-tab" data-bs-toggle="tab" data-bs-target="#cursosNormales" type="button" role="tab">
+                            <i class="fas fa-book"></i> Cursos Normales
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="niveles-tab" data-bs-toggle="tab" data-bs-target="#cursosNiveles" type="button" role="tab">
+                            <i class="fas fa-layer-group"></i> Cursos por Nivel
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content" id="cursosTabContent">
+                    <!-- Cursos Normales -->
+                    <div class="tab-pane fade show active" id="cursosNormales" role="tabpanel">
+                        <div class="row">
+                            <!-- Curso 1 -->
+                            <div class="col-12 col-lg-6 p-2">
+                                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
+                                    <span class="price-badge" style="background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);">Precio especial</span>
+                                    <div class="card-body text-center">
+                                        <div class="curso-icon-circle">
+                                            <i class="fas fa-shield-alt"></i>
+                                        </div>
+                                        <h4 class="card-title mb-3">Seguridad digital para personas comunes</h4>
+                                        <p>Protege tu información y navega seguro en internet.</p>
+                                        <ul class="list-unstyled text-start mt-3">
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Protección de datos personales</li>
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Prevención de fraudes y estafas</li>
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Contraseñas seguras y 2FA</li>
+                                        </ul>
+                                        <button class="btn btn-pagar mt-3" onclick="abrirModalPago('Seguridad digital para personas comunes')">
+                                            <i class="fas fa-shopping-cart"></i> Comprar Ahora
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Curso 2 -->
+                            <div class="col-12 col-lg-6 p-2">
+                                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
+                                    <span class="price-badge" style="background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);">Precio especial</span>
+                                    <div class="card-body text-center">
+                                        <div class="curso-icon-circle">
+                                            <i class="fas fa-user-circle"></i>
+                                        </div>
+                                        <h4 class="card-title mb-3">La tecnología y mi ser</h4>
+                                        <p>Descubre cómo la tecnología puede mejorar tu vida personal y profesional.</p>
+                                        <ul class="list-unstyled text-start mt-3">
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Introducción a la vida digital</li>
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Herramientas tecnológicas esenciales</li>
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Gestión de identidad digital</li>
+                                        </ul>
+                                        <button class="btn btn-pagar mt-3" onclick="abrirModalPago('La tecnología y mi ser')">
+                                            <i class="fas fa-shopping-cart"></i> Comprar Ahora
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Curso 3 -->
+                            <div class="col-12 col-lg-6 p-2">
+                                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
+                                    <span class="price-badge" style="background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);">Precio especial</span>
+                                    <div class="card-body text-center">
+                                        <div class="curso-icon-circle">
+                                            <i class="fas fa-mobile-alt"></i>
+                                        </div>
+                                        <h4 class="card-title mb-3">Tecnología Mobile en la vida cotidiana</h4>
+                                        <p>Domina tu dispositivo móvil y aprovecha al máximo sus funcionalidades.</p>
+                                        <ul class="list-unstyled text-start mt-3">
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Optimización de smartphones</li>
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Apps para la vida diaria</li>
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Sincronización y productividad móvil</li>
+                                        </ul>
+                                        <button class="btn btn-pagar mt-3" onclick="abrirModalPago('Tecnología Mobile en la vida cotidiana')">
+                                            <i class="fas fa-shopping-cart"></i> Comprar Ahora
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Curso 4 -->
+                            <div class="col-12 col-lg-6 p-2">
+                                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
+                                    <span class="price-badge" style="background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);">Precio especial</span>
+                                    <div class="card-body text-center">
+                                        <div class="curso-icon-circle">
+                                            <i class="fas fa-tools"></i>
+                                        </div>
+                                        <h4 class="card-title mb-3">Primeros auxilios en TI para Godínez</h4>
+                                        <p>Soluciona problemas técnicos comunes sin depender de nadie.</p>
+                                        <ul class="list-unstyled text-start mt-3">
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Resolución de problemas comunes</li>
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Mantenimiento básico de PC</li>
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Troubleshooting de software</li>
+                                        </ul>
+                                        <button class="btn btn-pagar mt-3" onclick="abrirModalPago('Primeros auxilios en TI para Godínez')">
+                                            <i class="fas fa-shopping-cart"></i> Comprar Ahora
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cursos por Nivel -->
+                    <div class="tab-pane fade" id="cursosNiveles" role="tabpanel">
+                        <div class="row">
+                            <!-- Curso 5 - Ofimática con niveles -->
+                            <div class="col-12 p-2">
+                                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
+                                    <div class="card-body">
+                                        <div class="row align-items-center">
+                                            <div class="col-md-2 text-center">
+                                                <div class="curso-icon-circle">
+                                                    <i class="fas fa-laptop-code"></i>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-10">
+                                                <h4 class="card-title mb-3">Ofimática con ayuda de Copilot</h4>
+                                                <p>Domina Word, Excel, PowerPoint y más. Selecciona tu nivel.</p>
+                                                
+                                                <div class="nivel-selector">
+                                                    <div class="nivel-option" onclick="seleccionarNivel(this, 'Básico')">
+                                                        <strong>Básico</strong><br>
+                                                    </div>
+                                                    <div class="nivel-option" onclick="seleccionarNivel(this, 'Intermedio')">
+                                                        <strong>Intermedio</strong><br>
+                                                    </div>
+                                                    <div class="nivel-option" onclick="seleccionarNivel(this, 'Avanzado')">
+                                                        <strong>Avanzado</strong><br>
+                                                    </div>
+                                                </div>
+
+                                                <div class="row mt-3">
+                                                    <div class="col-md-4">
+                                                        <ul class="list-unstyled">
+                                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Word: documentos profesionales</li>
+                                                        </ul>
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <ul class="list-unstyled">
+                                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Excel: fórmulas y análisis de datos</li>
+                                                        </ul>
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <ul class="list-unstyled">
+                                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>PowerPoint: presentaciones impactantes</li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
+
+                                                <div class="text-center mt-3">
+                                                    <button class="btn btn-pagar" id="btnOfimatica" disabled>
+                                                        <i class="fas fa-shopping-cart"></i> Selecciona un nivel para continuar
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Calendario de Cursos -->
+    <section id="calendario" class="calendar-section py-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-12 text-center mb-5">
+                    <h2 class="display-6 fw-bold">Calendario de Cursos</h2>
+                    <p class="mt-3">Consulta las próximas fechas y horarios disponibles</p>
+                </div>
+
+                <div class="col-12">
+                    <div class="calendar-container">
+                        <div class="row">
+                            <div class="col-12 mb-4">
+                                <h5 class="fw-bold mb-3"><i class="fas fa-calendar-week text-success"></i> Próximos eventos</h5>
+                                <div id="eventosCalendario"></div>
+                            </div>
+                        </div>
+
+                                </div>
+                            </div>
+                        </div>  
+
+                        <div class="alert alert-info mt-4" role="alert">
+                            <i class="fas fa-info-circle"></i> <strong>Nota:</strong> Los horarios pueden ajustarse según la modalidad elegida. Al inscribirte, coordinaremos el mejor horario para ti.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Modal Master Class -->
+    <div class="modal-overlay" id="modalMasterClass">
+        <div class="modal-content">
+            <button type="button" class="modal-close" onclick="cerrarModalMasterClass()">×</button>
+
+            <h3 class="text-center mb-4">
+                <i class="fas fa-star text-warning"></i> Registro Master Class Gratuita
+            </h3>
+
+            <form id="formMasterClass" onsubmit="enviarMasterClass(event)">
+                <div class="mb-3">
+                    <label class="form-label">Nombre completo *</label>
+                    <input type="text" class="form-control" name="nombre" required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Correo electrónico *</label>
+                    <input type="email" class="form-control" name="correo" required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Teléfono / WhatsApp *</label>
+                    <input type="tel" class="form-control" name="telefono" required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">¿Por qué te interesa la Master Class?</label>
+                    <textarea class="form-control" name="motivo" rows="3"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-masterclass w-100">
+                    <i class="fas fa-check-circle"></i> Confirmar Registro
+                </button>
+            </form>
+        </div>
+    </div>
+
+<!-- Modal Pago -->
+<div class="modal-overlay" id="modalPago">
+    <div class="modal-content">
+        <button type="button" class="modal-close" onclick="cerrarModalPago()">×</button>
+        <h3 class="text-center mb-4"><i class="fas fa-shopping-cart"></i> Completar Compra</h3>
+
+        <div class="alert alert-success text-center">
+            <h5 id="cursoSeleccionado">Curso</h5>
+            <h4 class="mb-0"><strong id="precioTotal">$0 MXN</strong></h4>
+        </div>
+
+        <form id="formPago" onsubmit="procesarPago(event)">
+            <div class="mb-3">
+                <label class="form-label">Nombre completo *</label>
+                <input type="text" id="nombrePago" class="form-control" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Correo electrónico *</label>
+                <input type="email" id="correoPago" class="form-control" required>
+            </div>
+            
+            <!-- Select de Socio Comercial (se deshabilita si se usa código) -->
+            <div class="mb-3">
+                <label class="form-label">Socio Comercial</label>
+                <select id="socioComercialSelect" class="form-control">
+                    <option value="" disabled selected>Seleccione un socio</option>
+                    <!-- Opciones se cargarán dinámicamente desde la BD o se mantienen fijas -->
+                    <option value="SmPro">SmPro</option>
+                    <option value="CaRHi">CaRHi</option>
+                    <option value="Ricardo Camarena">Ricardo Camarena</option>
+                </select>
+            </div>
+
+            <!-- Nuevo campo: Código de socio -->
+            <div class="mb-3 d-none" id="codigoSocioGroup">
+                <label class="form-label" id="codigoSocioLabel">Selecciona un socio comercial para habilitar el código de socio.</label>
+                <div class="input-group">
+                    <input type="text" id="codigoSocioInput" class="form-control" placeholder="Ej. SM2026ABC" aria-label="Código de socio">
+                    <button class="btn btn-outline-success" type="button" id="validarCodigoBtn" onclick="validarCodigoSocio()">
+                        <i class="fas fa-check"></i> Validar
+                    </button>
+                </div>
+                <small class="text-muted">Ingresa tu código y haz clic en Validar para aplicar beneficios.</small>
+                <div id="codigoFeedback" class="mt-2"></div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-bold">Selecciona tu método de pago *</label>
+                <div class="payment-methods">
+                    <div class="payment-option" onclick="seleccionarPago(this, 'tarjeta')">
+                        <i class="fas fa-credit-card"></i>
+                        <div>Tarjeta</div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" id="btnConfirmarPago" class="btn btn-pagar w-100">
+                <i class="fas fa-lock"></i> Confirmar inscripción
+            </button>
+        </form>
+    </div>
+</div>
+
+    <!-- Footer -->
+    <footer class="py-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4 col-12 mb-4">
+                    <img src="img/image1.webp" alt="" style="width: 250px;" class="mb-4">
+                    <br>
+                    <p class="fs-5">Soluciones Minimalistas en Proyectos</p>
+                    
+                    <small>Explora una gama de servicios adicionales diseñados para enriquecer tu día a día y fortalecer tus habilidades</small>
+                </div>
+                <div class="col-lg-4 col-12 mb-4">
+                    <h5 class="mb-4">Menú</h5>
+                    <ul class="list-unstyled">
+                        <li class="mb-2"><a href="index.html">Inicio</a></li>
+                        <li class="mb-2"><a href="#cursos">Cursos</a></li>
+                    </ul>
+                </div>
+                <div class="col-lg-4 col-12">
+                    <p>Mantén el contacto y sé parte de nuestra comunidad.</p>
+                    <div class="mb-4">
+                        <a itemprop="email" href="mailto:contacto@smpro.mx" style="font-size: 24px;">contacto@smpro.mx</a>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <div class="col">
+                            <p>redes: </p>
+                        </div>
+                        <div class="col-10">
+                            <ul class="d-flex justify-content-between list-unstyled">
+                                <li><a href="https://www.facebook.com/SmPro.Tics" target="_blank">
+                                    <i class="fab fa-facebook-f"></i>
+                                </a></li>
+                                <li><a href="https://www.instagram.com/SmPro_Tic" target="_blank">
+                                    <i class="fab fa-instagram"></i>
+                                </a></li>
+                                <li><a href="https://www.linkedin.com/in/smpro-soluciones-minimalistas-en-proyectos-818159249/" target="_blank">
+                                    <i class="fab fa-linkedin-in"></i>
+                                </a></li>
+                                <li><a href="https://wa.me/5215570680668?text=Hola%20¿De%20qué%20constan%20los%20cursos?" target="_blank">
+                                    <i class="fab fa-whatsapp"></i>
+                                </a></li>
+                                    <li><a href="https://todoaporta.org/" target="_blank">
+                                            <i class="fab fa-etsy"></i>
+                                        </a></li>                                
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="row justify-content-center">
+                    <div class="col-12 text-center mt-4">
+                        <a href="Doc/aviso-legal-smpro-2025.pdf" target="_blank" class="me-3">Aviso Legal</a> 
+                        <a href="Doc/politica-de-privacidad-smpro-2025.pdf" target="_blank" class="ms-3">Política de Privacidad</a>
+                        <a href="https://todoaporta.org/smpro/index.php" target="_blank" class="ms-3">Intranet</a>
+                    </div>
+                </div>
+                <div class="row justify-content-center">
+                    <div class="col-12">
+                        <p class="text-center mt-4">Copyright© ®<span id="year"></span> Todos los derechos reservados. SmPro</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-ka7Sk0Gln4gmtz2MlQnikT1wXgYsOg+OMhuP+IlRH9sENBO0LRn5q+8nbTov4+1p" crossorigin="anonymous">
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="payment_js_improved.js"></script>
+
+    <script src="https://js.stripe.com/v3/"></script>
+    
+    <!-- Spline 3D -->
+    <script type="module">
+        import { Application } from 'https://unpkg.com/@splinetool/runtime@1.9.28/build/runtime.js';
+
+        const canvas = document.getElementById('canvas3d');
+        if (canvas) {
+            const app = new Application(canvas);
+            app.load('https://prod.spline.design/H8blqjlDTY261IEZ/scene.splinecode')
+                .catch(error => {
+                    console.error('Error al cargar la escena Spline:', error);
+                    // Mostrar imagen de respaldo
+                    canvas.style.display = 'none';
+                    const container = canvas.parentElement;
+                    const img = document.createElement('img');
+                    img.src = 'img/capacitacion.webp';
+                    img.alt = 'Capacitación';
+                    img.className = 'elemento-animado';
+                    img.style.width = '100%';
+                    container.appendChild(img);
+                });
+        }
+    </script>
+
+    <!-- Cursor personalizado -->
+    <script>
+        document.addEventListener('mousemove', function (e) {
+            var cursor = document.getElementById('cursor');
+            if (cursor) {
+                var posX = e.pageX;
+                var posY = e.pageY;
+
+                var moveCursor = function () {
+                    var currentX = parseInt(cursor.style.left || 0, 0);
+                    var currentY = parseInt(cursor.style.top || 0, 0);
+                    var diffX = (posX - currentX) / 5;
+                    var diffY = (posY - currentY) / 5;
+                    cursor.style.left = (currentX + diffX) + 'px';
+                    cursor.style.top = (currentY + diffY) + 'px';
+
+                    if (Math.abs(diffX) > 1 || Math.abs(diffY) > 0) {
+                        requestAnimationFrame(moveCursor);
+                    }
+                };
+
+                moveCursor();
+            }
+        });
+    </script>
+</body>
+</html>
