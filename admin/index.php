@@ -1177,7 +1177,15 @@ if (isset($_GET['generar_aleatorio'])) {
                                     <td colspan="5" class="text-center text-muted">No hay cursos normales. Crea uno usando el formulario.</td>
                                 </tr>
                                 <?php else: ?>
-                                <?php foreach ($cursosNormales as $curso): ?>
+                                <?php foreach ($cursosNormales as $curso):
+                                    // Fallback de precio y link para que aparezcan al editar si no están en la tabla cursos
+                                    if ($curso['precio'] === null && isset($cursoPrecioPorSocio[$curso['id']])) {
+                                        $curso['precio'] = $cursoPrecioPorSocio[$curso['id']]['precio'];
+                                    }
+                                    if (empty($curso['stripe_link']) && isset($cursoPrecioPorSocio[$curso['id']])) {
+                                        $curso['stripe_link'] = $cursoPrecioPorSocio[$curso['id']]['stripe_link'];
+                                    }
+                                ?>
                                 <tr>
                                     <td><i class="fas <?= htmlspecialchars($curso['icono'] ?? 'fa-book') ?> fa-lg"></i></td>
                                     <td><?= htmlspecialchars($curso['nombre']) ?></td>
