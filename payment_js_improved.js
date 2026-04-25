@@ -22,63 +22,80 @@ let siteConfig = null;
 // ============================================================
 // CARGAR CONFIGURACIÓN DEL SITIO (Masterclass y Calendario)
 // ============================================================
-function cargarConfiguracionSitio() {
-    fetch('site_config.json')
+function cargarSiteConfig() {
+    fetch('site_config.json?t=' + Date.now())
         .then(response => response.json())
-        .then(data => {
-            siteConfig = data;
-            
-            // Actualizar masterclass
-            if (data.masterClass) {
-                actualizarMasterclassEnDOM(data.masterClass);
+        .then(config => {
+            siteConfig = config || {};
+            if (siteConfig.masterClass) {
+                const mc = siteConfig.masterClass;
+                // Intentar ambos selectores por compatibilidad
+                const titleEl = document.querySelector('.masterclass-card-title') || document.getElementById('masterClassTitle');
+                const dateEl = document.getElementById('masterClassDate');
+                const timeEl = document.getElementById('masterClassTime');
+                const descEl = document.getElementById('masterClassDescription');
+                const durationEl = document.getElementById('masterClassDuration');
+                const modalidadEl = document.getElementById('masterClassModalidad');
+
+                if (titleEl) titleEl.textContent = mc.title || titleEl.textContent;
+
+                if (dateEl) {
+                    if (mc.date) {
+                        try {
+                            // Intentar formatear la fecha si es un string ISO
+                            dateEl.textContent = new Date(mc.date + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+                        } catch(e) {
+                            dateEl.textContent = mc.date;
+                        }
+                    }
+                }
+
+                if (timeEl) timeEl.textContent = (mc.time || '') + (mc.time ? ' hrs' : '');
+                if (descEl) descEl.textContent = mc.description || descEl.textContent;
+                if (durationEl) durationEl.textContent = mc.duration || durationEl.textContent;
+                if (modalidadEl) modalidadEl.textContent = mc.modalidad ? `Modalidad: ${mc.modalidad}` : modalidadEl.textContent;
             }
-            
-            // Actualizar calendario
-            if (data.calendarEvents) {
-                actualizarCalendarioEnDOM(data.calendarEvents);
-            }
+            renderEventosCalendario();
         })
-        .catch(error => console.error('Error cargando configuración del sitio:', error));
+        .catch(error => {
+            console.warn('No se pudo cargar la configuración del sitio:', error);
+        });
 }
 
-function actualizarMasterclassEnDOM(masterClass) {
-    const titleElement = document.getElementById('masterClassTitle');
-    if (titleElement) titleElement.textContent = masterClass.title;
-    
-    const dateElement = document.getElementById('masterClassDate');
-    if (dateElement) dateElement.textContent = new Date(masterClass.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
-    
-    const timeElement = document.getElementById('masterClassTime');
-    if (timeElement) timeElement.textContent = masterClass.time + ' hrs';
-    
-    const descElement = document.getElementById('masterClassDescription');
-    if (descElement) descElement.textContent = masterClass.description;
-    
-    const durationElement = document.getElementById('masterClassDuration');
-    if (durationElement) durationElement.textContent = masterClass.duration;
-    
-    const modalidadElement = document.getElementById('masterClassModalidad');
-    if (modalidadElement) modalidadElement.textContent = 'Modalidad: ' + masterClass.modalidad;
-}
-
-function actualizarCalendarioEnDOM(eventos) {
+function renderEventosCalendario() {
     const container = document.getElementById('eventosCalendario');
     if (!container) return;
-    
     container.innerHTML = '';
+
+    const eventos = (siteConfig && siteConfig.calendarEvents) ? siteConfig.calendarEvents : [];
+    if (!eventos.length) {
+        container.innerHTML = '<div class="alert alert-secondary">No hay eventos programados. Agrega fechas desde el panel de administración.</div>';
+        return;
+    }
+
     eventos.forEach(evento => {
-        const eventDiv = document.createElement('div');
-        eventDiv.className = 'calendar-event';
-        eventDiv.innerHTML = `
-            <div class="event-date">${new Date(evento.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</div>
-            <div class="event-time">${evento.hora}</div>
-            <div class="event-title">${evento.titulo}</div>
-            <div class="event-modality">${evento.modalidad}</div>
+        const fechaRaw = evento.fecha || '';
+        const horaRaw = evento.hora || '';
+        const fechaDate = Date.parse(fechaRaw + 'T12:00:00');
+        const fechaTexto = !isNaN(fechaDate)
+            ? new Date(fechaDate).toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })
+            : fechaRaw;
+        const horaTexto = horaRaw;
+
+        const eventoEl = document.createElement('div');
+        eventoEl.className = 'event-item';
+        eventoEl.innerHTML = `
+            <span class="event-date"><i class="fas fa-calendar-day"></i> ${fechaTexto}</span>
+            <span class="event-time"><i class="fas fa-clock"></i> ${horaTexto}</span>
+            <h6 class="mt-2 mb-1">${evento.titulo}</h6>
+            <small class="text-muted">Modalidad: ${evento.modalidad || 'En línea'}</small>
         `;
-        container.appendChild(eventDiv);
+        container.appendChild(eventoEl);
     });
 }
-    fetch('obtener_cursos.php')
+
+function cargarCursosDesdeAPI() {
+    fetch('obtener_cursos.php?t=' + Date.now())
         .then(response => response.json())
         .then(data => {
             if (data.success) {
@@ -87,7 +104,7 @@ function actualizarCalendarioEnDOM(eventos) {
                     normales: data.cursos_normales,
                     porNivel: data.cursos_por_nivel
                 };
-                
+
                 // Inicializar precios y links dinámicos
                 sincronizarPagosDinamicos();
 
@@ -129,7 +146,7 @@ function renderizarCursosEnDOM() {
             cursosNormalesContainer.appendChild(cursoHTML);
         });
     }
-    
+
     // Renderizar cursos por nivel
     const cursosNivelesContainer = document.querySelector('#cursosNiveles .row');
     if (cursosNivelesContainer && cursosDisponibles.porNivel) {
@@ -137,7 +154,7 @@ function renderizarCursosEnDOM() {
         cursosDisponibles.porNivel.forEach(curso => {
             const cursoHTML = document.createElement('div');
             cursoHTML.className = 'col-12 p-2';
-            
+
             let nivelesHTML = '';
             let botonTexto = 'Selecciona un nivel para continuar';
             let botonDisabled = 'disabled';
@@ -161,7 +178,7 @@ function renderizarCursosEnDOM() {
                 `;
                 botonTexto = 'Niveles sin configurar';
             }
-                
+
             cursoHTML.innerHTML = `
                 <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
                     <div class="card-body">
@@ -174,7 +191,7 @@ function renderizarCursosEnDOM() {
                             <div class="col-md-10">
                                 <h4 class="card-title mb-3">${curso.nombre}</h4>
                                 <p>${curso.descripcion || 'Curso con niveles'}</p>
-                                
+
                                 <div class="nivel-selector">
                                     ${nivelesHTML}
                                 </div>
@@ -190,7 +207,7 @@ function renderizarCursosEnDOM() {
                                 </div>
 
                                 <div class="text-center mt-3">
-                                    <button class="btn btn-pagar" id="btnCurso${curso.id}" ${botonDisabled}>
+                                    <button class="btn btn-pagar" id="btnCurso${curso.nombre.replace(/[^a-zA-Z0-9]/g, '')}" ${botonDisabled}>
                                         <i class="fas fa-shopping-cart"></i> ${botonTexto}
                                     </button>
                                 </div>
@@ -261,7 +278,7 @@ const stripeLinks = {
 // LINKS DE STRIPE POR SOCIO COMERCIAL
 // ============================================================
 const stripeLinksSociosFallback = {
-    "SmPro": { 
+    "SmPro": {
         "La tecnología y mi ser": "https://buy.stripe.com/fZu28q3UdccPeN0fCI0x200",
         "Tecnología Mobile en la vida cotidiana": "https://buy.stripe.com/00w28q4Yh1yb0Wa9ek0x201",
         "Seguridad digital para personas comunes": "https://buy.stripe.com/14A00i62l4Kn7ky0HO0x202",
@@ -270,7 +287,7 @@ const stripeLinksSociosFallback = {
         "Ofimática con Copilot - Intermedio": "https://buy.stripe.com/9B63cu8at1ybfR4gGM0x205",
         "Ofimática con Copilot - Avanzado": "https://buy.stripe.com/dRm8wOgGZekXeN0aio0x206"
     },
-    "CaRHi": { 
+    "CaRHi": {
         "La tecnología y mi ser": "https://buy.stripe.com/fZu28q3UdccPeN0fCI0x200",
         "Tecnología Mobile en la vida cotidiana": "https://buy.stripe.com/00w28q4Yh1yb0Wa9ek0x201",
         "Seguridad digital para personas comunes": "https://buy.stripe.com/14A00i62l4Kn7ky0HO0x202",
@@ -279,7 +296,7 @@ const stripeLinksSociosFallback = {
         "Ofimática con Copilot - Intermedio": "https://buy.stripe.com/9B63cu8at1ybfR4gGM0x205",
         "Ofimática con Copilot - Avanzado": "https://buy.stripe.com/dRm8wOgGZekXeN0aio0x206"
     },
-    "Ricardo Camarena": { 
+    "Ricardo Camarena": {
         "La tecnología y mi ser": "https://buy.stripe.com/fZu28q3UdccPeN0fCI0x200",
         "Tecnología Mobile en la vida cotidiana": "https://buy.stripe.com/00w28q4Yh1yb0Wa9ek0x201",
         "Seguridad digital para personas comunes": "https://buy.stripe.com/14A00i62l4Kn7ky0HO0x202",
@@ -327,65 +344,6 @@ const preciosPorSocioFallback = {
 };
 preciosPorSocio = { ...preciosPorSocioFallback };
 
-function cargarSiteConfig() {
-    fetch('site_config.json')
-        .then(response => response.json())
-        .then(config => {
-            siteConfig = config || {};
-            if (siteConfig.masterClass) {
-                const mc = siteConfig.masterClass;
-                const titleEl = document.querySelector('.masterclass-card-title');
-                const dateEl = document.getElementById('masterClassDate');
-                const timeEl = document.getElementById('masterClassTime');
-                const descEl = document.getElementById('masterClassDescription');
-                const durationEl = document.getElementById('masterClassDuration');
-                const modalidadEl = document.getElementById('masterClassModalidad');
-
-                if (titleEl) titleEl.textContent = mc.title || titleEl.textContent;
-                if (dateEl) dateEl.textContent = mc.date || dateEl.textContent;
-                if (timeEl) timeEl.textContent = mc.time || timeEl.textContent;
-                if (descEl) descEl.textContent = mc.description || descEl.textContent;
-                if (durationEl) durationEl.textContent = mc.duration || durationEl.textContent;
-                if (modalidadEl) modalidadEl.textContent = mc.modalidad ? `Modalidad: ${mc.modalidad}` : modalidadEl.textContent;
-            }
-            renderEventosCalendario();
-        })
-        .catch(error => {
-            console.warn('No se pudo cargar la configuración del sitio:', error);
-        });
-}
-
-function renderEventosCalendario() {
-    const container = document.getElementById('eventosCalendario');
-    if (!container) return;
-    container.innerHTML = '';
-
-    const eventos = (siteConfig && siteConfig.calendarEvents) ? siteConfig.calendarEvents : [];
-    if (!eventos.length) {
-        container.innerHTML = '<div class="alert alert-secondary">No hay eventos programados. Agrega fechas desde el panel de administración.</div>';
-        return;
-    }
-
-    eventos.forEach(evento => {
-        const fechaRaw = evento.fecha || '';
-        const horaRaw = evento.hora || '';
-        const fechaDate = Date.parse(fechaRaw);
-        const fechaTexto = !isNaN(fechaDate)
-            ? new Date(fechaDate).toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })
-            : fechaRaw;
-        const horaTexto = horaRaw.includes(':') ? horaRaw : horaRaw;
-        const eventoEl = document.createElement('div');
-        eventoEl.className = 'event-item';
-        eventoEl.innerHTML = `
-            <span class="event-date"><i class="fas fa-calendar-day"></i> ${fechaTexto}</span>
-            <span class="event-time"><i class="fas fa-clock"></i> ${horaTexto}</span>
-            <h6 class="mt-2 mb-1">${evento.titulo}</h6>
-            <small class="text-muted">Modalidad: ${evento.modalidad || 'En línea'}</small>
-        `;
-        container.appendChild(eventoEl);
-    });
-}
-
 // ========================================
 // MASTER CLASS - MODAL
 // ========================================
@@ -402,17 +360,17 @@ function cerrarModalMasterClass() {
 
 function enviarMasterClass(event) {
     event.preventDefault();
-    
+
     const formData = new FormData(event.target);
     const submitBtn = event.target.querySelector('button[type="submit"]');
-    
+
     const datosMasterClass = obtenerDatosMasterClass();
     formData.append('fecha', datosMasterClass.fecha);
     formData.append('horario', datosMasterClass.horario);
-    
+
     submitBtn.disabled = true;
     submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
-    
+
     fetch('masterclass.php', {
         method: 'POST',
         body: formData
@@ -472,14 +430,14 @@ function obtenerDatosMasterClass() {
     if (siteConfig && siteConfig.masterClass) {
         return {
             fecha: siteConfig.masterClass.date || '29 Abril 2026',
-            horario: siteConfig.masterClass.time || '18:00 - 20:00 hrs'
+            horario: (siteConfig.masterClass.time || '18:00') + ' hrs'
         };
     }
 
     const eventos = document.querySelectorAll('.event-item');
     let fechaMasterClass = '29 Abril 2026';
     let horarioMasterClass = '18:00 - 20:00 hrs';
-    
+
     eventos.forEach(evento => {
         const titulo = evento.querySelector('h6');
         if (titulo && titulo.textContent.toLowerCase().includes('master class')) {
@@ -503,9 +461,9 @@ function seleccionarNivel(elemento, nivel, cursoNombre, precio, stripeLink) {
     // Quitar selección previa
     document.querySelectorAll('.nivel-option').forEach(opt => opt.classList.remove('active'));
     elemento.classList.add('active');
-    
+
     nivelOfimatica = nivel;
-    
+
     // Habilitar el botón y cambiar el texto (mostrar precio)
     const btnOfimatica = document.getElementById('btnCurso' + cursoNombre.replace(/[^a-zA-Z0-9]/g, ''));
     if (btnOfimatica) {
@@ -531,20 +489,20 @@ function abrirModalPago(curso, datoCurso = null) {
     metodoPagoSeleccionado = '';
     usandoCodigoValido = false;
     datosCodigoValidado = null;
-    
+
     const selectSocio = document.getElementById('socioComercialSelect');
     if (selectSocio) selectSocio.value = '';
     socioComercialSeleccionado = '';
-    
+
     document.getElementById('cursoSeleccionado').textContent = curso;
     document.getElementById('precioTotal').textContent = 'Elige al Socio para el precio';
     document.getElementById('modalPago').classList.add('active');
     document.body.style.overflow = 'hidden';
-    
+
     document.getElementById('btnConfirmarPago').disabled = true;
     document.querySelectorAll('.payment-option').forEach(opt => opt.classList.remove('selected'));
     reiniciarCodigo();
-    
+
     if (!datoCurso) {
         datoCurso = obtenerCursoPorNombre(curso);
     }
@@ -612,9 +570,9 @@ function mostrarCodigoInputSegunSocio() {
 function poblarSelectSociosDelCurso(socios, datoCurso) {
     const select = document.getElementById('socioComercialSelect');
     if (!select) return;
-    
+
     select.innerHTML = '<option value="" disabled>Seleccione una opción</option>';
-    
+
     // Agregar opción para precio directo (general) si existe
     if (datoCurso.precio !== null && datoCurso.precio !== undefined) {
         const optionDirecto = document.createElement('option');
@@ -622,7 +580,7 @@ function poblarSelectSociosDelCurso(socios, datoCurso) {
         optionDirecto.textContent = '💰 Precio general';
         select.appendChild(optionDirecto);
     }
-    
+
     // Solo mostrar socios asociados al curso
     socios.forEach(socio => {
         const option = document.createElement('option');
@@ -630,7 +588,7 @@ function poblarSelectSociosDelCurso(socios, datoCurso) {
         option.textContent = socio.nombre;
         select.appendChild(option);
     });
-    
+
     // Seleccionar precio general por defecto si existe, sino el primer socio
     if (datoCurso.precio !== null && datoCurso.precio !== undefined) {
         select.value = 'directo';
@@ -638,7 +596,7 @@ function poblarSelectSociosDelCurso(socios, datoCurso) {
         select.value = socios[0].nombre;
     }
     actualizarPrecioPorSocio();
-    
+
     mostrarCodigoInputSegunSocio();
 }
 
@@ -648,11 +606,11 @@ function mostrarSinSocioAsignado() {
         select.innerHTML = '<option disabled>Este curso no tiene socio asignado aún</option>';
         select.disabled = true;
     }
-    
+
     document.getElementById('precioTotal').textContent = 'Contáctanos para más información';
     const codigoGroup = document.getElementById('codigoSocioGroup');
     if (codigoGroup) codigoGroup.classList.add('d-none');
-    
+
     const btnConfirmar = document.getElementById('btnConfirmarPago');
     if (btnConfirmar) btnConfirmar.disabled = true;
 }
@@ -660,7 +618,7 @@ function mostrarSinSocioAsignado() {
 function poblarSelectSocios() {
     const select = document.getElementById('socioComercialSelect');
     if (!select) return;
-    
+
     // Filtrar socios que tienen precios para el curso actual o son "SmPro"
     const sociosConPrecio = sociosActivos.filter(socio => {
         // Siempre incluir a SmPro (tiene precios directos)
@@ -668,16 +626,16 @@ function poblarSelectSocios() {
         // Incluir socios que tienen precio para este curso
         return preciosPorSocio[socio.nombre] && preciosPorSocio[socio.nombre][cursoActual] !== undefined;
     });
-    
+
     // Agregar opción "Sin socio" para precios directos
     select.innerHTML = '<option value="" disabled selected>Seleccione un socio</option>';
-    
+
     // Agregar opción para precio directo (sin socio)
     const optionDirecto = document.createElement('option');
     optionDirecto.value = 'directo';
     optionDirecto.textContent = '💰 Precio directo (sin socio)';
     select.appendChild(optionDirecto);
-    
+
     // Agregar socios filtrados
     sociosConPrecio.forEach(socio => {
         const option = document.createElement('option');
@@ -685,18 +643,18 @@ function poblarSelectSocios() {
         option.textContent = socio.nombre;
         select.appendChild(option);
     });
-    
+
     // Si hay precio directo disponible, seleccionarlo por defecto
     if (buscarPrecioDirecto(cursoActual) !== null) {
         select.value = 'directo';
         actualizarPrecioPorSocio();
     }
-    
+
     mostrarCodigoInputSegunSocio();
 }
 
 function cargarDatosSocios() {
-    fetch('obtener_socios.php')
+    fetch('obtener_socios.php?t=' + Date.now())
         .then(response => response.json())
         .then(data => {
             if (data.status === 'success') {
@@ -713,7 +671,7 @@ function cargarDatosSocios() {
                     preciosPorSocio[entry.socio_nombre][entry.curso_nombre] = Number(entry.precio);
                     stripeLinksSocios[entry.socio_nombre][entry.curso_nombre] = entry.stripe_link;
                 });
-                
+
                 // Cargar precios de cursos por nivel (SmPro directo)
                 preciosPorNivel = {};
                 linksPorNivel = {};
@@ -724,7 +682,7 @@ function cargarDatosSocios() {
                     linksPorNivel[entry.curso_nombre] = linksPorNivel[entry.curso_nombre] || {};
                     linksPorNivel[entry.curso_nombre][entry.nivel_nombre] = entry.stripe_link;
                 });
-                
+
                 poblarSelectSocios();
             } else {
                 console.warn('No se pudo cargar la lista de socios:', data.message);
@@ -791,18 +749,18 @@ function validarCodigoSocio() {
 function actualizarPrecioPorSocio() {
     const select = document.getElementById('socioComercialSelect');
     if (!select) return;
-    
+
     const socio = select.value;
-    
+
     if (usandoCodigoValido && datosCodigoValidado && socio !== datosCodigoValidado.socio_nombre) {
         reiniciarCodigo();
     }
 
     socioComercialSeleccionado = socio;
     mostrarCodigoInputSegunSocio();
-    
+
     const btnConfirmar = document.getElementById('btnConfirmarPago');
-    
+
     // Caso: Precio directo (sin socio)
     if (socio === 'directo') {
         let precio = buscarPrecioDirecto(cursoActual);
@@ -816,7 +774,7 @@ function actualizarPrecioPorSocio() {
         }
         return;
     }
-    
+
     // Caso: Sin socio seleccionado
     if (!socio) {
         const cursoData = obtenerCursoPorNombre(cursoActual);
@@ -839,13 +797,13 @@ function actualizarPrecioPorSocio() {
         }
         return;
     }
-    
+
     // Caso: Socio comercial seleccionado
     let precio = null;
     if (preciosPorSocio[socio] && preciosPorSocio[socio][cursoActual] !== undefined) {
         precio = preciosPorSocio[socio][cursoActual];
     }
-    
+
     if (precio === null || precio === undefined) {
         // Buscar precio directo si no hay precio de socio
         precio = buscarPrecioDirecto(cursoActual);
@@ -897,7 +855,7 @@ function obtenerLinkNivel(curso) {
 
 function procesarPago(event) {
     event.preventDefault();
-    
+
     if (!metodoPagoSeleccionado) {
         Swal.fire({
             icon: 'warning',
@@ -907,12 +865,12 @@ function procesarPago(event) {
         });
         return;
     }
-    
+
     const nombre = document.getElementById('nombrePago').value;
     const email = document.getElementById('correoPago').value;
     const selectSocio = document.getElementById('socioComercialSelect');
     const socio = selectSocio ? selectSocio.value : '';
-    
+
     if (!nombre || !email || (!socio && !usandoCodigoValido)) {
         Swal.fire({
             icon: 'warning',
@@ -922,7 +880,7 @@ function procesarPago(event) {
         });
         return;
     }
-    
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
         Swal.fire({
@@ -933,7 +891,7 @@ function procesarPago(event) {
         });
         return;
     }
-    
+
     // Determinar link de Stripe según código válido o socio seleccionado
     let stripeLink = null;
     if (usandoCodigoValido && datosCodigoValidado && datosCodigoValidado.stripe_link) {
@@ -958,7 +916,7 @@ function procesarPago(event) {
         // Buscar link directo (cursos por nivel) o usar fallback
         stripeLink = stripeLink || obtenerLinkNivel(cursoActual) || stripeLinks[cursoActual] || null;
     }
-    
+
     if (!stripeLink) {
         Swal.fire({
             icon: 'error',
@@ -968,11 +926,11 @@ function procesarPago(event) {
         });
         return;
     }
-    
+
     const btn = document.getElementById('btnConfirmarPago');
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Procesando...';
-    
+
     const studentData = {
         curso: cursoActual,
         precio: precioActual,
@@ -980,7 +938,7 @@ function procesarPago(event) {
         email: email,
         socioComercial: usandoCodigoValido && datosCodigoValidado ? datosCodigoValidado.socio_nombre : socio
     };
-    
+
     const formData = new FormData();
     formData.append('nombre', nombre);
     formData.append('correo', email);
@@ -1016,7 +974,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
-    
+
     // Escape cierra modales
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
@@ -1026,31 +984,24 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     });
-    
+
     // Año en footer
     const yearElement = document.getElementById('year');
     if (yearElement) {
         yearElement.textContent = new Date().getFullYear();
     }
-    
+
     // Cargar configuración del sitio, socios y cursos
     cargarSiteConfig();
     cargarDatosSocios();
     cargarCursosDesdeAPI();
-    
+
     // Evento para cambio de socio en el select del modal de pago
     const selectSocio = document.getElementById('socioComercialSelect');
     if (selectSocio) {
         selectSocio.addEventListener('change', actualizarPrecioPorSocio);
     }
 
-    // Cargar configuración del sitio y socios activos
-    cargarSiteConfig();
-    cargarDatosSocios();
-    
-    // Cargar configuración del sitio (masterclass y calendario)
-    cargarConfiguracionSitio();
-    
     // Parámetros de URL (cancelado / éxito)
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('canceled') === 'true') {
