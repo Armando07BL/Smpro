@@ -16,10 +16,11 @@ SET time_zone = "+00:00";
 -- Tabla: tipos_curso
 --
 CREATE TABLE `tipos_curso` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(50) NOT NULL COMMENT 'normal | por_nivel',
   `descripcion` varchar(255) DEFAULT NULL,
-  `activo` tinyint(1) DEFAULT 1
+  `activo` tinyint(1) DEFAULT 1,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `tipos_curso` (`id`, `nombre`, `descripcion`, `activo`) VALUES
@@ -30,10 +31,11 @@ INSERT INTO `tipos_curso` (`id`, `nombre`, `descripcion`, `activo`) VALUES
 -- Tabla: niveles
 --
 CREATE TABLE `niveles` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(50) NOT NULL COMMENT 'Básico, Intermedio, Avanzado',
   `orden` int(11) DEFAULT 1 COMMENT 'Orden de visualización',
-  `activo` tinyint(1) DEFAULT 1
+  `activo` tinyint(1) DEFAULT 1,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `niveles` (`id`, `nombre`, `orden`, `activo`) VALUES
@@ -45,21 +47,24 @@ INSERT INTO `niveles` (`id`, `nombre`, `orden`, `activo`) VALUES
 -- Tabla: cursos
 --
 CREATE TABLE `cursos` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(200) NOT NULL,
   `descripcion` text DEFAULT NULL,
   `id_tipo` int(11) DEFAULT 1 COMMENT 'FK a tipos_curso',
   `icono` varchar(50) DEFAULT NULL COMMENT 'Icono FontAwesome',
   `activo` tinyint(1) DEFAULT 1,
-  `fecha_creacion` timestamp NULL DEFAULT current_timestamp()
+  `precio` decimal(10,2) DEFAULT NULL COMMENT 'Precio directo para curso normal',
+  `stripe_link` varchar(500) DEFAULT NULL COMMENT 'Link de pago directo para curso normal',
+  `fecha_creacion` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `cursos` (`id`, `nombre`, `descripcion`, `id_tipo`, `icono`, `activo`) VALUES
-(1, 'La tecnología y mi ser', 'Descubre cómo la tecnología puede mejorar tu vida personal y profesional.', 1, 'fa-user-circle', 1),
-(2, 'Tecnología Mobile en la vida cotidiana', 'Domina tu dispositivo móvil y aprovecha al máximo sus funcionalidades.', 1, 'fa-mobile-alt', 1),
-(3, 'Seguridad digital para personas comunes', 'Protege tu información y navega seguro en internet.', 1, 'fa-shield-alt', 1),
-(4, 'Primeros auxilios en TI para Godínez', 'Soluciona problemas técnicos comunes sin depender de nadie.', 1, 'fa-tools', 1),
-(5, 'Ofimática con Copilot', 'Domina Word, Excel, PowerPoint y más con ayuda de Copilot.', 2, 'fa-laptop-code', 1);
+INSERT INTO `cursos` (`id`, `nombre`, `descripcion`, `id_tipo`, `icono`, `activo`, `precio`, `stripe_link`) VALUES
+(1, 'La tecnología y mi ser', 'Descubre cómo la tecnología puede mejorar tu vida personal y profesional.', 1, 'fa-user-circle', 1, NULL, NULL),
+(2, 'Tecnología Mobile en la vida cotidiana', 'Domina tu dispositivo móvil y aprovecha al máximo sus funcionalidades.', 1, 'fa-mobile-alt', 1, NULL, NULL),
+(3, 'Seguridad digital para personas comunes', 'Protege tu información y navega seguro en internet.', 1, 'fa-shield-alt', 1, NULL, NULL),
+(4, 'Primeros auxilios en TI para Godínez', 'Soluciona problemas técnicos comunes sin depender de nadie.', 1, 'fa-tools', 1, NULL, NULL),
+(5, 'Ofimática con Copilot', 'Domina Word, Excel, PowerPoint y más con ayuda de Copilot.', 2, 'fa-laptop-code', 1, NULL, NULL);
 
 --
 -- Tabla: curso_nivel
@@ -81,10 +86,11 @@ INSERT INTO `curso_nivel` (`id_curso`, `id_nivel`, `precio`, `stripe_link`) VALU
 -- Tabla: socios
 --
 CREATE TABLE `socios` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(100) NOT NULL,
   `activo` tinyint(1) DEFAULT 1,
-  `fecha_creacion` timestamp NULL DEFAULT current_timestamp()
+  `fecha_creacion` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `socios` (`id`, `nombre`, `activo`, `fecha_creacion`) VALUES
@@ -121,7 +127,7 @@ INSERT INTO `socio_curso` (`id_socio`, `id_curso`, `precio`, `stripe_link`) VALU
 -- Tabla: codigos
 --
 CREATE TABLE `codigos` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `codigo` varchar(50) NOT NULL,
   `id_socio` int(11) NOT NULL,
   `id_curso` int(11) NOT NULL,
@@ -130,18 +136,20 @@ CREATE TABLE `codigos` (
   `fecha_expiracion` datetime DEFAULT NULL,
   `activo` tinyint(1) DEFAULT 1,
   `fecha_creacion` timestamp NULL DEFAULT current_timestamp(),
-  `stripe_link` varchar(500) DEFAULT NULL
+  `stripe_link` varchar(500) DEFAULT NULL,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Tabla: usuarios_admin
 --
 CREATE TABLE `usuarios_admin` (
-  `id` int(11) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario` varchar(50) NOT NULL,
   `password_hash` varchar(255) NOT NULL,
   `nombre` varchar(100) DEFAULT NULL,
-  `activo` tinyint(1) DEFAULT 1
+  `activo` tinyint(1) DEFAULT 1,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `usuarios_admin` (`id`, `usuario`, `password_hash`, `nombre`, `activo`) VALUES
@@ -151,37 +159,31 @@ INSERT INTO `usuarios_admin` (`id`, `usuario`, `password_hash`, `nombre`, `activ
 -- Índices y Foreign Keys
 --
 ALTER TABLE `cursos`
-  ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `nombre` (`nombre`),
   ADD KEY `id_tipo` (`id_tipo`);
 
 ALTER TABLE `tipos_curso`
-  ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `nombre` (`nombre`);
 
 ALTER TABLE `niveles`
-  ADD PRIMARY KEY (`id`),
   ADD KEY `orden` (`orden`);
 
 ALTER TABLE `curso_nivel`
   ADD KEY `id_nivel` (`id_nivel`);
 
 ALTER TABLE `socios`
-  ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `nombre` (`nombre`);
 
 ALTER TABLE `socio_curso`
   ADD KEY `id_curso` (`id_curso`);
 
 ALTER TABLE `codigos`
-  ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `codigo` (`codigo`),
   ADD KEY `id_socio` (`id_socio`),
   ADD KEY `id_curso` (`id_curso`),
   ADD KEY `id_nivel` (`id_nivel`);
 
 ALTER TABLE `usuarios_admin`
-  ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `usuario` (`usuario`);
 
 ALTER TABLE `cursos`
@@ -201,3 +203,8 @@ ALTER TABLE `codigos`
   ADD CONSTRAINT `cod_ibfk_3` FOREIGN KEY (`id_nivel`) REFERENCES `niveles` (`id`) ON DELETE SET NULL;
 
 COMMIT;
+
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+

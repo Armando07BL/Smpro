@@ -20,9 +20,64 @@ let datosCodigoValidado = null;
 let siteConfig = null;
 
 // ============================================================
-// CARGAR CURSOS DESDE LA API Y SINCRONIZAR EN EL DOM
+// CARGAR CONFIGURACIÓN DEL SITIO (Masterclass y Calendario)
 // ============================================================
-function cargarCursosDesdeAPI() {
+function cargarConfiguracionSitio() {
+    fetch('site_config.json')
+        .then(response => response.json())
+        .then(data => {
+            siteConfig = data;
+            
+            // Actualizar masterclass
+            if (data.masterClass) {
+                actualizarMasterclassEnDOM(data.masterClass);
+            }
+            
+            // Actualizar calendario
+            if (data.calendarEvents) {
+                actualizarCalendarioEnDOM(data.calendarEvents);
+            }
+        })
+        .catch(error => console.error('Error cargando configuración del sitio:', error));
+}
+
+function actualizarMasterclassEnDOM(masterClass) {
+    const titleElement = document.getElementById('masterClassTitle');
+    if (titleElement) titleElement.textContent = masterClass.title;
+    
+    const dateElement = document.getElementById('masterClassDate');
+    if (dateElement) dateElement.textContent = new Date(masterClass.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+    
+    const timeElement = document.getElementById('masterClassTime');
+    if (timeElement) timeElement.textContent = masterClass.time + ' hrs';
+    
+    const descElement = document.getElementById('masterClassDescription');
+    if (descElement) descElement.textContent = masterClass.description;
+    
+    const durationElement = document.getElementById('masterClassDuration');
+    if (durationElement) durationElement.textContent = masterClass.duration;
+    
+    const modalidadElement = document.getElementById('masterClassModalidad');
+    if (modalidadElement) modalidadElement.textContent = 'Modalidad: ' + masterClass.modalidad;
+}
+
+function actualizarCalendarioEnDOM(eventos) {
+    const container = document.getElementById('eventosCalendario');
+    if (!container) return;
+    
+    container.innerHTML = '';
+    eventos.forEach(evento => {
+        const eventDiv = document.createElement('div');
+        eventDiv.className = 'calendar-event';
+        eventDiv.innerHTML = `
+            <div class="event-date">${new Date(evento.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</div>
+            <div class="event-time">${evento.hora}</div>
+            <div class="event-title">${evento.titulo}</div>
+            <div class="event-modality">${evento.modalidad}</div>
+        `;
+        container.appendChild(eventDiv);
+    });
+}
     fetch('obtener_cursos.php')
         .then(response => response.json())
         .then(data => {
@@ -33,6 +88,9 @@ function cargarCursosDesdeAPI() {
                     porNivel: data.cursos_por_nivel
                 };
                 
+                // Inicializar precios y links dinámicos
+                sincronizarPagosDinamicos();
+
                 // Procesar y mostrar cursos en el DOM
                 renderizarCursosEnDOM();
             }
@@ -77,11 +135,14 @@ function renderizarCursosEnDOM() {
     if (cursosNivelesContainer && cursosDisponibles.porNivel) {
         cursosNivelesContainer.innerHTML = '';
         cursosDisponibles.porNivel.forEach(curso => {
+            const cursoHTML = document.createElement('div');
+            cursoHTML.className = 'col-12 p-2';
+            
+            let nivelesHTML = '';
+            let botonTexto = 'Selecciona un nivel para continuar';
+            let botonDisabled = 'disabled';
+
             if (curso.niveles && curso.niveles.length > 0) {
-                const cursoHTML = document.createElement('div');
-                cursoHTML.className = 'col-12 p-2';
-                
-                let nivelesHTML = '';
                 curso.niveles.forEach(nivel => {
                     nivelesHTML += `
                         <div class="nivel-option" onclick="seleccionarNivel(this, '${nivel.nivel}', '${curso.nombre}', '${nivel.precio}', '${nivel.stripe_link}')">
@@ -90,48 +151,97 @@ function renderizarCursosEnDOM() {
                         </div>
                     `;
                 });
+                botonDisabled = '';
+            } else {
+                nivelesHTML = `
+                    <div class="nivel-option disabled">
+                        <strong>Sin niveles configurados</strong><br>
+                        <small>Agrega precios por nivel en el panel de administración</small>
+                    </div>
+                `;
+                botonTexto = 'Niveles sin configurar';
+            }
                 
-                cursoHTML.innerHTML = `
-                    <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
-                        <div class="card-body">
-                            <div class="row align-items-center">
-                                <div class="col-md-2 text-center">
-                                    <div class="curso-icon-circle">
-                                        <i class="fas ${curso.icono || 'fa-book'}"></i>
+            cursoHTML.innerHTML = `
+                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-md-2 text-center">
+                                <div class="curso-icon-circle">
+                                    <i class="fas ${curso.icono || 'fa-book'}"></i>
+                                </div>
+                            </div>
+                            <div class="col-md-10">
+                                <h4 class="card-title mb-3">${curso.nombre}</h4>
+                                <p>${curso.descripcion || 'Curso con niveles'}</p>
+                                
+                                <div class="nivel-selector">
+                                    ${nivelesHTML}
+                                </div>
+
+                                <div class="row mt-3">
+                                    <div class="col-md-12">
+                                        <ul class="list-unstyled">
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Contenido completo por nivel</li>
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Certificado de competencia</li>
+                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Soporte técnico incluido</li>
+                                        </ul>
                                     </div>
                                 </div>
-                                <div class="col-md-10">
-                                    <h4 class="card-title mb-3">${curso.nombre}</h4>
-                                    <p>${curso.descripcion || 'Curso con niveles'}</p>
-                                    
-                                    <div class="nivel-selector">
-                                        ${nivelesHTML}
-                                    </div>
 
-                                    <div class="row mt-3">
-                                        <div class="col-md-12">
-                                            <ul class="list-unstyled">
-                                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Contenido completo por nivel</li>
-                                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Certificado de competencia</li>
-                                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Soporte técnico incluido</li>
-                                            </ul>
-                                        </div>
-                                    </div>
-
-                                    <div class="text-center mt-3">
-                                        <button class="btn btn-pagar" id="btnCurso${curso.id}" disabled>
-                                            <i class="fas fa-shopping-cart"></i> Selecciona un nivel para continuar
-                                        </button>
-                                    </div>
+                                <div class="text-center mt-3">
+                                    <button class="btn btn-pagar" id="btnCurso${curso.id}" ${botonDisabled}>
+                                        <i class="fas fa-shopping-cart"></i> ${botonTexto}
+                                    </button>
                                 </div>
                             </div>
                         </div>
                     </div>
-                `;
-                cursosNivelesContainer.appendChild(cursoHTML);
+                </div>
+            `;
+            cursosNivelesContainer.appendChild(cursoHTML);
+        });
+    }
+}
+
+function sincronizarPagosDinamicos() {
+    preciosPorNivel = {};
+    linksPorNivel = {};
+
+    if (cursosDisponibles.porNivel) {
+        cursosDisponibles.porNivel.forEach(curso => {
+            preciosPorNivel[curso.nombre] = {};
+            linksPorNivel[curso.nombre] = {};
+
+            if (curso.niveles && curso.niveles.length > 0) {
+                curso.niveles.forEach(nivel => {
+                    preciosPorNivel[curso.nombre][nivel.nivel] = Number(nivel.precio);
+                    linksPorNivel[curso.nombre][nivel.nivel] = nivel.stripe_link;
+                });
             }
         });
     }
+
+    if (cursosDisponibles.normales) {
+        cursosDisponibles.normales.forEach(curso => {
+            if (curso.stripe_link) {
+                stripeLinks[curso.nombre] = curso.stripe_link;
+            }
+        });
+    }
+}
+
+function obtenerCursoPorNombre(nombre) {
+    if (cursosDisponibles.normales) {
+        const curso = cursosDisponibles.normales.find(c => c.nombre === nombre);
+        if (curso) return curso;
+    }
+    if (cursosDisponibles.porNivel) {
+        // Buscar coincidencia exacta o por prefijo de nivel
+        const cursoBase = cursosDisponibles.porNivel.find(c => c.nombre === nombre || nombre.startsWith(c.nombre + ' -'));
+        if (cursoBase) return cursoBase;
+    }
+    return null;
 }
 
 // ============================================================
@@ -435,14 +545,23 @@ function abrirModalPago(curso, datoCurso = null) {
     document.querySelectorAll('.payment-option').forEach(opt => opt.classList.remove('selected'));
     reiniciarCodigo();
     
+    if (!datoCurso) {
+        datoCurso = obtenerCursoPorNombre(curso);
+    }
+
     // Si el curso tiene socios asociados, poblar el select
     if (datoCurso && datoCurso.socios && datoCurso.socios.length > 0) {
         poblarSelectSociosDelCurso(datoCurso.socios, datoCurso);
         document.getElementById('socioComercialSelect').parentElement.style.display = 'block';
     } else if (datoCurso && !datoCurso.tiene_socio) {
-        // Si el curso no tiene socio asignado, ocultarthe selector
         document.getElementById('socioComercialSelect').parentElement.style.display = 'none';
-        mostrarSinSocioAsignado();
+        if (datoCurso.precio !== null && datoCurso.precio !== undefined && datoCurso.stripe_link) {
+            precioActual = Number(datoCurso.precio);
+            document.getElementById('precioTotal').textContent = `$${precioActual} MXN`;
+            document.getElementById('btnConfirmarPago').disabled = false;
+        } else {
+            mostrarSinSocioAsignado();
+        }
     } else {
         // Comportamiento normal: cargar todos los socios
         poblarSelectSocios();
@@ -494,7 +613,15 @@ function poblarSelectSociosDelCurso(socios, datoCurso) {
     const select = document.getElementById('socioComercialSelect');
     if (!select) return;
     
-    select.innerHTML = '<option value="" disabled selected>Seleccione un socio</option>';
+    select.innerHTML = '<option value="" disabled>Seleccione una opción</option>';
+    
+    // Agregar opción para precio directo (general) si existe
+    if (datoCurso.precio !== null && datoCurso.precio !== undefined) {
+        const optionDirecto = document.createElement('option');
+        optionDirecto.value = 'directo';
+        optionDirecto.textContent = '💰 Precio general';
+        select.appendChild(optionDirecto);
+    }
     
     // Solo mostrar socios asociados al curso
     socios.forEach(socio => {
@@ -504,11 +631,13 @@ function poblarSelectSociosDelCurso(socios, datoCurso) {
         select.appendChild(option);
     });
     
-    // Seleccionar el primer socio por defecto
-    if (socios.length > 0) {
+    // Seleccionar precio general por defecto si existe, sino el primer socio
+    if (datoCurso.precio !== null && datoCurso.precio !== undefined) {
+        select.value = 'directo';
+    } else if (socios.length > 0) {
         select.value = socios[0].nombre;
-        actualizarPrecioPorSocio();
     }
+    actualizarPrecioPorSocio();
     
     mostrarCodigoInputSegunSocio();
 }
@@ -690,6 +819,14 @@ function actualizarPrecioPorSocio() {
     
     // Caso: Sin socio seleccionado
     if (!socio) {
+        const cursoData = obtenerCursoPorNombre(cursoActual);
+        if (cursoData && cursoData.precio !== null && cursoData.precio !== undefined) {
+            precioActual = Number(cursoData.precio);
+            document.getElementById('precioTotal').textContent = `$${precioActual} MXN`;
+            btnConfirmar.disabled = false;
+            return;
+        }
+
         // Buscar precio directo (cursos por nivel)
         let precio = buscarPrecioDirecto(cursoActual);
         if (precio !== null) {
@@ -814,8 +951,12 @@ function procesarPago(event) {
             return;
         }
     } else {
+        const cursoData = obtenerCursoPorNombre(cursoActual);
+        if (cursoData && cursoData.stripe_link) {
+            stripeLink = cursoData.stripe_link;
+        }
         // Buscar link directo (cursos por nivel) o usar fallback
-        stripeLink = obtenerLinkNivel(cursoActual) || stripeLinks[cursoActual] || null;
+        stripeLink = stripeLink || obtenerLinkNivel(cursoActual) || stripeLinks[cursoActual] || null;
     }
     
     if (!stripeLink) {
@@ -906,6 +1047,9 @@ document.addEventListener('DOMContentLoaded', function() {
     // Cargar configuración del sitio y socios activos
     cargarSiteConfig();
     cargarDatosSocios();
+    
+    // Cargar configuración del sitio (masterclass y calendario)
+    cargarConfiguracionSitio();
     
     // Parámetros de URL (cancelado / éxito)
     const urlParams = new URLSearchParams(window.location.search);

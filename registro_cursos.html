@@ -465,7 +465,7 @@
                                     </div>
                                 </div>
                                 <div class="col-md-7">
-                                    <h3 class="card-title mb-3 masterclass-card-title">Master Class: Primeros auxilios en TI -ver 3</h3>
+                                    <h3 class="card-title mb-3 masterclass-card-title" id="masterClassTitle">Master Class: Primeros auxilios en TI -ver 3</h3>
                                     <p class="text-muted mb-2" id="masterClassDateTime"><strong>Fecha:</strong> <span id="masterClassDate">29 Abril 2026</span> | <strong>Horario:</strong> <span id="masterClassTime">18:00 - 20:00 hrs</span></p>
                                     <p id="masterClassDescription">Descubre las herramientas esenciales para tu evolución digital. Una sesión especial completamente gratuita.</p>
                                     <ul class="list-unstyled mt-3">
@@ -506,153 +506,14 @@
                     <!-- Cursos Normales -->
                     <div class="tab-pane fade show active" id="cursosNormales" role="tabpanel">
                         <div class="row">
-                            <!-- Curso 1 -->
-                            <div class="col-12 col-lg-6 p-2">
-                                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
-                                    <span class="price-badge" style="background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);">Precio especial</span>
-                                    <div class="card-body text-center">
-                                        <div class="curso-icon-circle">
-                                            <i class="fas fa-shield-alt"></i>
-                                        </div>
-                                        <h4 class="card-title mb-3">Seguridad digital para personas comunes</h4>
-                                        <p>Protege tu información y navega seguro en internet.</p>
-                                        <ul class="list-unstyled text-start mt-3">
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Protección de datos personales</li>
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Prevención de fraudes y estafas</li>
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Contraseñas seguras y 2FA</li>
-                                        </ul>
-                                        <button class="btn btn-pagar mt-3" onclick="abrirModalPago('Seguridad digital para personas comunes')">
-                                            <i class="fas fa-shopping-cart"></i> Comprar Ahora
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Curso 2 -->
-                            <div class="col-12 col-lg-6 p-2">
-                                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
-                                    <span class="price-badge" style="background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);">Precio especial</span>
-                                    <div class="card-body text-center">
-                                        <div class="curso-icon-circle">
-                                            <i class="fas fa-user-circle"></i>
-                                        </div>
-                                        <h4 class="card-title mb-3">La tecnología y mi ser</h4>
-                                        <p>Descubre cómo la tecnología puede mejorar tu vida personal y profesional.</p>
-                                        <ul class="list-unstyled text-start mt-3">
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Introducción a la vida digital</li>
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Herramientas tecnológicas esenciales</li>
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Gestión de identidad digital</li>
-                                        </ul>
-                                        <button class="btn btn-pagar mt-3" onclick="abrirModalPago('La tecnología y mi ser')">
-                                            <i class="fas fa-shopping-cart"></i> Comprar Ahora
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Curso 3 -->
-                            <div class="col-12 col-lg-6 p-2">
-                                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
-                                    <span class="price-badge" style="background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);">Precio especial</span>
-                                    <div class="card-body text-center">
-                                        <div class="curso-icon-circle">
-                                            <i class="fas fa-mobile-alt"></i>
-                                        </div>
-                                        <h4 class="card-title mb-3">Tecnología Mobile en la vida cotidiana</h4>
-                                        <p>Domina tu dispositivo móvil y aprovecha al máximo sus funcionalidades.</p>
-                                        <ul class="list-unstyled text-start mt-3">
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Optimización de smartphones</li>
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Apps para la vida diaria</li>
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Sincronización y productividad móvil</li>
-                                        </ul>
-                                        <button class="btn btn-pagar mt-3" onclick="abrirModalPago('Tecnología Mobile en la vida cotidiana')">
-                                            <i class="fas fa-shopping-cart"></i> Comprar Ahora
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Curso 4 -->
-                            <div class="col-12 col-lg-6 p-2">
-                                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
-                                    <span class="price-badge" style="background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);">Precio especial</span>
-                                    <div class="card-body text-center">
-                                        <div class="curso-icon-circle">
-                                            <i class="fas fa-tools"></i>
-                                        </div>
-                                        <h4 class="card-title mb-3">Primeros auxilios en TI para Godínez</h4>
-                                        <p>Soluciona problemas técnicos comunes sin depender de nadie.</p>
-                                        <ul class="list-unstyled text-start mt-3">
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Resolución de problemas comunes</li>
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Mantenimiento básico de PC</li>
-                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Troubleshooting de software</li>
-                                        </ul>
-                                        <button class="btn btn-pagar mt-3" onclick="abrirModalPago('Primeros auxilios en TI para Godínez')">
-                                            <i class="fas fa-shopping-cart"></i> Comprar Ahora
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
+                            <!-- Los cursos se cargarán dinámicamente aquí -->
                         </div>
                     </div>
 
                     <!-- Cursos por Nivel -->
                     <div class="tab-pane fade" id="cursosNiveles" role="tabpanel">
                         <div class="row">
-                            <!-- Curso 5 - Ofimática con niveles -->
-                            <div class="col-12 p-2">
-                                <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
-                                    <div class="card-body">
-                                        <div class="row align-items-center">
-                                            <div class="col-md-2 text-center">
-                                                <div class="curso-icon-circle">
-                                                    <i class="fas fa-laptop-code"></i>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-10">
-                                                <h4 class="card-title mb-3">Ofimática con ayuda de Copilot</h4>
-                                                <p>Domina Word, Excel, PowerPoint y más. Selecciona tu nivel.</p>
-                                                
-                                                <div class="nivel-selector">
-                                                    <div class="nivel-option" onclick="seleccionarNivel(this, 'Básico')">
-                                                        <strong>Básico</strong><br>
-                                                    </div>
-                                                    <div class="nivel-option" onclick="seleccionarNivel(this, 'Intermedio')">
-                                                        <strong>Intermedio</strong><br>
-                                                    </div>
-                                                    <div class="nivel-option" onclick="seleccionarNivel(this, 'Avanzado')">
-                                                        <strong>Avanzado</strong><br>
-                                                    </div>
-                                                </div>
-
-                                                <div class="row mt-3">
-                                                    <div class="col-md-4">
-                                                        <ul class="list-unstyled">
-                                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Word: documentos profesionales</li>
-                                                        </ul>
-                                                    </div>
-                                                    <div class="col-md-4">
-                                                        <ul class="list-unstyled">
-                                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Excel: fórmulas y análisis de datos</li>
-                                                        </ul>
-                                                    </div>
-                                                    <div class="col-md-4">
-                                                        <ul class="list-unstyled">
-                                                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>PowerPoint: presentaciones impactantes</li>
-                                                        </ul>
-                                                    </div>
-                                                </div>
-
-                                                <div class="text-center mt-3">
-                                                    <button class="btn btn-pagar" id="btnOfimatica" disabled>
-                                                        <i class="fas fa-shopping-cart"></i> Selecciona un nivel para continuar
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                            <!-- Los cursos se cargarán dinámicamente aquí -->
                         </div>
                     </div>
                 </div>

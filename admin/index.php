@@ -93,6 +93,28 @@ $pdo = getDB();
 $mensaje = '';
 $error = '';
 
+// Manejar carga de precio por nivel
+if (isset($_GET['cargar_precio_nivel'])) {
+    $cursoId = (int)$_GET['curso'];
+    $nivelId = (int)$_GET['nivel'];
+    
+    $stmt = $pdo->prepare("SELECT precio, stripe_link FROM curso_nivel WHERE id_curso = ? AND id_nivel = ?");
+    $stmt->execute([$cursoId, $nivelId]);
+    $precio = $stmt->fetch(PDO::FETCH_ASSOC);
+    
+    header('Content-Type: application/json');
+    echo json_encode(['success' => true, 'precio' => $precio]);
+    exit;
+}
+
+// Generar código aleatorio
+if (isset($_GET['generar_aleatorio'])) {
+    $codigo = generarCodigo();
+    header('Content-Type: application/json');
+    echo json_encode(['codigo' => $codigo]);
+    exit;
+}
+
 $configPath = __DIR__ . '/../site_config.json';
 $siteConfig = [];
 if (file_exists($configPath)) {
@@ -172,7 +194,7 @@ $niveles = $pdo->query("SELECT id, nombre, orden FROM niveles WHERE activo = 1 O
 
 // Obtener todos los cursos
 $cursos = $pdo->query("
-    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo, tc.nombre as tipo_nombre
+    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo, c.precio, c.stripe_link, tc.nombre as tipo_nombre
     FROM cursos c
     JOIN tipos_curso tc ON c.id_tipo = tc.id
     ORDER BY c.id_tipo, c.nombre
@@ -180,7 +202,7 @@ $cursos = $pdo->query("
 
 // Obtener cursos normales (id_tipo = 1)
 $cursosNormales = $pdo->query("
-    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo
+    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo, c.precio, c.stripe_link
     FROM cursos c
     WHERE c.id_tipo = 1 AND c.activo = 1 
     ORDER BY c.nombre
@@ -188,7 +210,7 @@ $cursosNormales = $pdo->query("
 
 // Obtener cursos por nivel (id_tipo = 2)
 $cursosPorNivel = $pdo->query("
-    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo
+    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo, c.precio, c.stripe_link
     FROM cursos c
     WHERE c.id_tipo = 2 AND c.activo = 1 
     ORDER BY c.nombre
@@ -219,6 +241,14 @@ $socioCursos = $pdo->query(
     JOIN cursos cu ON sc.id_curso = cu.id
     ORDER BY s.nombre, cu.nombre"
 )->fetchAll();
+
+// Crear lookup para mostrar precio/link de socio cuando el curso no tiene valor directo
+$cursoPrecioPorSocio = [];
+foreach ($socioCursos as $rel) {
+    if (!isset($cursoPrecioPorSocio[$rel['id_curso']])) {
+        $cursoPrecioPorSocio[$rel['id_curso']] = $rel;
+    }
+}
 
 // Obtener administradores
 $administradores = $pdo->query(
@@ -430,6 +460,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
         $descripcion = trim($_POST['curso_descripcion'] ?? '');
         $id_tipo = (int)($_POST['curso_tipo'] ?? 1); // 1=normal, 2=por_nivel
         $icono = trim($_POST['curso_icono'] ?? '');
+        $curso_precio = $_POST['curso_precio'] !== '' ? $_POST['curso_precio'] : null;
+        $curso_stripe_link = trim($_POST['curso_stripe_link'] ?? '');
+        $curso_stripe_link = $curso_stripe_link !== '' ? $curso_stripe_link : null;
         $activo = isset($_POST['curso_activo']) ? 1 : 0;
 
         if (!$nombre) {
@@ -437,14 +470,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
         } else {
             try {
                 if ($id) {
-                    $sql = "UPDATE cursos SET nombre = ?, descripcion = ?, id_tipo = ?, icono = ?, activo = ? WHERE id = ?";
+                    $sql = "UPDATE cursos SET nombre = ?, descripcion = ?, id_tipo = ?, icono = ?, activo = ?, precio = ?, stripe_link = ? WHERE id = ?";
                     $stmt = $pdo->prepare($sql);
-                    $stmt->execute([$nombre, $descripcion, $id_tipo, $icono, $activo, $id]);
+                    $stmt->execute([$nombre, $descripcion, $id_tipo, $icono, $activo, $curso_precio, $curso_stripe_link, $id]);
                     $mensaje = 'Curso actualizado.';
                 } else {
-                    $sql = "INSERT INTO cursos (nombre, descripcion, id_tipo, icono, activo) VALUES (?, ?, ?, ?, ?)";
+                    $sql = "INSERT INTO cursos (nombre, descripcion, id_tipo, icono, activo, precio, stripe_link) VALUES (?, ?, ?, ?, ?, ?, ?)";
                     $stmt = $pdo->prepare($sql);
-                    $stmt->execute([$nombre, $descripcion, $id_tipo, $icono, $activo]);
+                    $stmt->execute([$nombre, $descripcion, $id_tipo, $icono, $activo, $curso_precio, $curso_stripe_link]);
+                    $id = $pdo->lastInsertId();
                     $mensaje = 'Curso creado.';
                 }
                 header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=cursos');
@@ -539,46 +573,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
         }
     } elseif ($_POST['accion'] === 'guardar_admin') {
         $id = !empty($_POST['adminId']) ? (int)$_POST['adminId'] : null;
-        $usuario = trim($_POST['usuario_admin'] ?? '');
-        $nombre = trim($_POST['nombre_admin'] ?? '');
-        $password = trim($_POST['password_admin'] ?? '');
-        $activo = isset($_POST['activo_admin']) ? 1 : 0;
+        $usuario = trim($_POST['admin_usuario'] ?? '');
+        $nombre = trim($_POST['admin_nombre'] ?? '');
+        $password = $_POST['admin_password'] ?? '';
+        $activo = isset($_POST['admin_activo']) ? 1 : 0;
 
         if (!$usuario) {
-            $error = 'Ingresa el nombre de usuario.';
+            $error = 'Ingresa usuario.';
+        } elseif (!$id && !$password) {
+            $error = 'Ingresa contraseña para nuevo administrador.';
         } else {
             try {
                 if ($id) {
-                    // Actualizar administrador
-                    if ($password) {
-                        // Si se proporciona contraseña, actualizarla
-                        $password_hash = password_hash($password, PASSWORD_BCRYPT);
-                        $sql = "UPDATE usuarios_admin SET usuario = ?, nombre = ?, password_hash = ?, activo = ? WHERE id = ?";
-                        $stmt = $pdo->prepare($sql);
-                        $stmt->execute([$usuario, $nombre, $password_hash, $activo, $id]);
-                    } else {
-                        // Actualizar sin cambiar contraseña
+                    if ($password === '') {
+                        // No cambiar contraseña
                         $sql = "UPDATE usuarios_admin SET usuario = ?, nombre = ?, activo = ? WHERE id = ?";
                         $stmt = $pdo->prepare($sql);
                         $stmt->execute([$usuario, $nombre, $activo, $id]);
+                    } else {
+                        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+                        $sql = "UPDATE usuarios_admin SET usuario = ?, nombre = ?, password_hash = ?, activo = ? WHERE id = ?";
+                        $stmt = $pdo->prepare($sql);
+                        $stmt->execute([$usuario, $nombre, $passwordHash, $activo, $id]);
                     }
                     $mensaje = 'Administrador actualizado.';
                 } else {
-                    // Crear nuevo administrador
-                    if (!$password) {
-                        $error = 'Ingresa una contraseña para el nuevo administrador.';
-                    } else {
-                        $password_hash = password_hash($password, PASSWORD_BCRYPT);
-                        $sql = "INSERT INTO usuarios_admin (usuario, nombre, password_hash, activo) VALUES (?, ?, ?, ?)";
-                        $stmt = $pdo->prepare($sql);
-                        $stmt->execute([$usuario, $nombre, $password_hash, $activo]);
-                        $mensaje = 'Administrador creado.';
-                    }
+                    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+                    $sql = "INSERT INTO usuarios_admin (usuario, nombre, password_hash, activo) VALUES (?, ?, ?, ?)";
+                    $stmt = $pdo->prepare($sql);
+                    $stmt->execute([$usuario, $nombre, $passwordHash, $activo]);
+                    $mensaje = 'Administrador creado.';
                 }
-                if (!$error) {
-                    header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=admin');
-                    exit;
-                }
+                header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=admin');
+                exit;
+            } catch (PDOException $e) {
+                $error = 'Error: ' . $e->getMessage();
+            }
+        }
+    } elseif ($_POST['accion'] === 'toggle_admin_activo' && !empty($_POST['adminId'])) {
+        $id = (int)$_POST['adminId'];
+        $nuevoActivo = isset($_POST['nuevo_activo']) ? 1 : 0;
+        try {
+            $sql = "UPDATE usuarios_admin SET activo = ? WHERE id = ?";
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute([$nuevoActivo, $id]);
+            $mensaje = $nuevoActivo ? 'Administrador activado.' : 'Administrador desactivado.';
+            header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=admin');
+            exit;
+        } catch (PDOException $e) {
+            $error = 'Error: ' . $e->getMessage();
+        }
+    } elseif ($_POST['accion'] === 'eliminar_admin' && !empty($_POST['adminId'])) {
+        $id = (int)$_POST['adminId'];
+        if ($id == 1) {
+            $error = 'No se puede eliminar el administrador principal.';
+        } else {
+            try {
+                $sql = "DELETE FROM usuarios_admin WHERE id = ?";
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute([$id]);
+                $mensaje = 'Administrador eliminado.';
+                header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=admin');
+                exit;
             } catch (PDOException $e) {
                 $error = 'Error: ' . $e->getMessage();
             }
@@ -736,9 +792,6 @@ if (isset($_GET['generar_aleatorio'])) {
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link <?= ($tabActiva === 'cursos') ? 'active' : '' ?>" id="cursos-tab" data-bs-toggle="tab" data-bs-target="#cursos" type="button" role="tab">Cursos</button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link <?= ($tabActiva === 'precios') ? 'active' : '' ?>" id="precios-socios-tab" data-bs-toggle="tab" data-bs-target="#preciosSocios" type="button" role="tab">Socios y Precios</button>
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link <?= ($tabActiva === 'admin') ? 'active' : '' ?>" id="admin-tab" data-bs-toggle="tab" data-bs-target="#administradores" type="button" role="tab">Crear Administradores</button>
@@ -997,90 +1050,6 @@ if (isset($_GET['generar_aleatorio'])) {
                 </div>
             </div>
 
-            <!-- Pestaña Socios y Precios -->
-            <div class="tab-pane fade <?= ($tabActiva === 'precios') ? 'show active' : '' ?>" id="preciosSocios" role="tabpanel">
-                <div class="card mb-4">
-                    <div class="card-header bg-success text-white">
-                        <i class="fas fa-cogs"></i> Precios por Socio y Links Stripe
-                    </div>
-                    <div class="card-body">
-                        <div class="alert alert-info">
-                            Si creas un socio nuevo, después debes asignarle precio y link de Stripe para cada curso en esta sección. Solo los socios que tengan un registro en <strong>Listado Socios y Cursos</strong> tendrán precio disponible y podrán activar el pago.
-                        </div>
-                        <form method="post" id="formSocioCurso">
-                            <input type="hidden" name="accion" value="guardar_socio_curso">
-                            <input type="hidden" name="socioCursoOriginalSocioId" id="socioCursoOriginalSocioId">
-                            <input type="hidden" name="socioCursoOriginalCursoId" id="socioCursoOriginalCursoId">
-                            <div class="row">
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label">Socio *</label>
-                                    <select class="form-select" name="id_socio_rel" id="socioRelSelect" required>
-                                        <option value="">Seleccione...</option>
-                                        <?php foreach ($socios as $s): ?>
-                                            <option value="<?= $s['id'] ?>"><?= htmlspecialchars($s['nombre']) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label">Curso *</label>
-                                    <select class="form-select" name="id_curso_rel" id="cursoRelSelect" required>
-                                        <option value="">Seleccione...</option>
-                                        <?php foreach ($cursos as $c): ?>
-                                            <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['nombre']) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label">Precio socio (MXN)</label>
-                                    <input type="number" step="0.01" class="form-control" name="precio" id="precioRel" placeholder="Precio por socio" required>
-                                </div>
-                                <div class="col-md-12 mb-3">
-                                    <label class="form-label">Link Stripe</label>
-                                    <input type="url" class="form-control" name="stripe_link" id="stripeLinkRel" placeholder="https://buy.stripe.com/..." required>
-                                </div>
-                                <div class="col-md-12 d-flex gap-2">
-                                    <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Guardar</button>
-                                    <button type="button" class="btn btn-secondary" onclick="limpiarFormularioSocioCurso()">Cancelar</button>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="card-header bg-secondary text-white">
-                        <i class="fas fa-table"></i> Listado Socios y Cursos
-                    </div>
-                    <div class="card-body table-responsive">
-                        <table class="table table-hover table-striped">
-                            <thead>
-                                <tr>
-                                    <th>Socio</th>
-                                    <th>Curso</th>
-                                    <th>Precio</th>
-                                    <th>Link Stripe</th>
-                                    <th>Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($socioCursos as $rel): ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($rel['socio_nombre']) ?></td>
-                                    <td><?= htmlspecialchars($rel['curso_nombre']) ?></td>
-                                    <td><?= '$' . number_format($rel['precio'], 2) ?></td>
-                                    <td><a href="<?= htmlspecialchars($rel['stripe_link']) ?>" target="_blank" rel="noopener noreferrer">Ver link</a></td>
-                                    <td class="table-actions">
-                                        <i class="fas fa-edit text-primary" onclick='editarSocioCurso(<?= htmlspecialchars(json_encode($rel)) ?>)'></i>
-                                        <a href="?eliminar_rel_socio=<?= $rel['id_socio'] ?>&eliminar_rel_curso=<?= $rel['id_curso'] ?>" onclick="return confirm('¿Eliminar este registro de socio y curso?')"><i class="fas fa-trash text-danger"></i></a>
-                                    </td>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
             <!-- Pestaña Cursos -->
             <div class="tab-pane fade <?= ($tabActiva === 'cursos') ? 'show active' : '' ?>" id="cursos" role="tabpanel">
                 <div class="row">
@@ -1116,6 +1085,14 @@ if (isset($_GET['generar_aleatorio'])) {
                                             <input type="text" class="form-control" name="curso_icono" id="cursoIcono" placeholder="fa-book" value="fa-book">
                                         </div>
                                         <small class="text-muted">Ejemplos: fa-shield-alt, fa-user-circle, fa-mobile-alt, fa-tools, fa-laptop-code</small>
+                                    </div>
+                                    <div class="mb-3" id="cursoPrecioSection">
+                                        <label class="form-label">Precio normal (MXN)</label>
+                                        <input type="number" step="0.01" class="form-control" name="curso_precio" id="cursoPrecio" placeholder="Precio directo del curso">
+                                    </div>
+                                    <div class="mb-3" id="cursoStripeSection">
+                                        <label class="form-label">Link Stripe (curso normal)</label>
+                                        <input type="url" class="form-control" name="curso_stripe_link" id="cursoStripeLink" placeholder="https://buy.stripe.com/...">
                                     </div>
                                     <div class="mb-3 form-check form-switch">
                                         <input class="form-check-input" type="checkbox" name="curso_activo" id="cursoActivoCheck" checked>
@@ -1188,6 +1165,8 @@ if (isset($_GET['generar_aleatorio'])) {
                                     <th>Icono</th>
                                     <th>Nombre</th>
                                     <th>Descripción</th>
+                                    <th>Precio</th>
+                                    <th>Stripe</th>
                                     <th>Activo</th>
                                     <th>Acciones</th>
                                 </tr>
@@ -1203,9 +1182,27 @@ if (isset($_GET['generar_aleatorio'])) {
                                     <td><i class="fas <?= htmlspecialchars($curso['icono'] ?? 'fa-book') ?> fa-lg"></i></td>
                                     <td><?= htmlspecialchars($curso['nombre']) ?></td>
                                     <td><?= htmlspecialchars($curso['descripcion'] ?? '—') ?></td>
+                                    <td>
+                                        <?php if ($curso['precio'] !== null): ?>
+                                            <?= '$' . number_format($curso['precio'], 2) ?>
+                                        <?php elseif (isset($cursoPrecioPorSocio[$curso['id']])): ?>
+                                            <?= '$' . number_format($cursoPrecioPorSocio[$curso['id']]['precio'], 2) ?>
+                                        <?php else: ?>
+                                            —
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if (!empty($curso['stripe_link'])): ?>
+                                            <a href="<?= htmlspecialchars($curso['stripe_link']) ?>" target="_blank" rel="noopener noreferrer">Ver link</a>
+                                        <?php elseif (isset($cursoPrecioPorSocio[$curso['id']]) && !empty($cursoPrecioPorSocio[$curso['id']]['stripe_link'])): ?>
+                                            <a href="<?= htmlspecialchars($cursoPrecioPorSocio[$curso['id']]['stripe_link']) ?>" target="_blank" rel="noopener noreferrer">Ver link</a>
+                                        <?php else: ?>
+                                            —
+                                        <?php endif; ?>
+                                    </td>
                                     <td><?= $curso['activo'] ? '<span class="badge bg-success">Sí</span>' : '<span class="badge bg-secondary">No</span>' ?></td>
                                     <td class="table-actions">
-                                        <i class="fas fa-edit text-primary" onclick='editarCurso(<?= htmlspecialchars(json_encode($curso)) ?>)'></i>
+                                        <i class="fas fa-edit text-primary" onclick="editarCurso(this.dataset.curso)" data-curso="<?= htmlspecialchars(json_encode($curso, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>"></i>
                                         <form method="post" style="display:inline;" onsubmit="return confirm('¿Eliminar este curso?')">
                                             <input type="hidden" name="accion" value="eliminar_curso">
                                             <input type="hidden" name="cursoId" value="<?= $curso['id'] ?>">
@@ -1255,12 +1252,18 @@ if (isset($_GET['generar_aleatorio'])) {
                                             return $p['id_curso'] == $curso['id']; 
                                         });
                                         foreach ($preciosCurso as $pc): ?>
-                                            <span class="badge bg-success me-1"><?= $pc['nivel_nombre'] ?>: $<?= number_format($pc['precio'], 0) ?></span>
+                                            <div class="d-inline-block me-1 mb-1">
+                                                <span class="badge bg-success me-1"><?= $pc['nivel_nombre'] ?>: $<?= number_format($pc['precio'], 0) ?></span>
+                                                <?php if (!empty($pc['stripe_link'])): ?>
+                                                    <a class="badge bg-info text-dark" href="<?= htmlspecialchars($pc['stripe_link']) ?>" target="_blank" rel="noopener noreferrer">Link Stripe</a>
+                                                <?php endif; ?>
+                                            </div>
                                         <?php endforeach; ?>
+
                                     </td>
                                     <td><?= $curso['activo'] ? '<span class="badge bg-success">Sí</span>' : '<span class="badge bg-secondary">No</span>' ?></td>
                                     <td class="table-actions">
-                                        <i class="fas fa-edit text-primary" onclick='editarCurso(<?= htmlspecialchars(json_encode($curso)) ?>)'></i>
+                                        <i class="fas fa-edit text-primary" onclick="editarCurso(this.dataset.curso)" data-curso="<?= htmlspecialchars(json_encode($curso, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>"></i>
                                         <i class="fas fa-tags text-warning" onclick="editarPreciosNivel(<?= $curso['id'] ?>)" title="Editar precios por nivel"></i>
                                         <form method="post" style="display:inline;" onsubmit="return confirm('¿Eliminar este curso?')">
                                             <input type="hidden" name="accion" value="eliminar_curso">
@@ -1283,28 +1286,28 @@ if (isset($_GET['generar_aleatorio'])) {
                     <div class="col-lg-6">
                         <div class="card mb-4">
                             <div class="card-header bg-success text-white">
-                                <i class="fas fa-user-shield"></i> Crear/Editar Administrador
+                                <i class="fas fa-user-plus"></i> Crear Administrador
                             </div>
                             <div class="card-body">
                                 <form method="post" id="formAdmin">
                                     <input type="hidden" name="accion" value="guardar_admin">
                                     <input type="hidden" name="adminId" id="adminId">
                                     <div class="mb-3">
-                                        <label class="form-label">Usuario (nombre de acceso) *</label>
-                                        <input type="text" class="form-control" name="usuario_admin" id="usuarioAdmin" required maxlength="50">
+                                        <label class="form-label">Usuario *</label>
+                                        <input type="text" class="form-control" name="admin_usuario" id="adminUsuario" required maxlength="50">
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label">Nombre completo</label>
-                                        <input type="text" class="form-control" name="nombre_admin" id="nombreAdmin" maxlength="100">
+                                        <label class="form-label">Nombre</label>
+                                        <input type="text" class="form-control" name="admin_nombre" id="adminNombre" maxlength="100">
                                     </div>
                                     <div class="mb-3">
                                         <label class="form-label">Contraseña <span id="requiredPassword">*</span></label>
-                                        <input type="password" class="form-control" name="password_admin" id="passwordAdmin" placeholder="Dejar vacío para no cambiar">
-                                        <small class="text-muted">Requerida solo para nuevos administradores. Para editar, déjala vacía si no quieres cambiarla.</small>
+                                        <input type="password" class="form-control" name="admin_password" id="adminPassword" required minlength="6">
+                                        <small class="text-muted">Mínimo 6 caracteres. Dejar vacío para no cambiar al editar.</small>
                                     </div>
                                     <div class="mb-3 form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" name="activo_admin" id="activoAdminCheck" checked>
-                                        <label class="form-check-label" for="activoAdminCheck">Activo</label>
+                                        <input class="form-check-input" type="checkbox" name="admin_activo" id="adminActivoCheck" checked>
+                                        <label class="form-check-label" for="adminActivoCheck">Activo</label>
                                     </div>
                                     <div class="mb-3 d-flex gap-2">
                                         <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Guardar</button>
@@ -1318,7 +1321,7 @@ if (isset($_GET['generar_aleatorio'])) {
                     <div class="col-lg-6">
                         <div class="card">
                             <div class="card-header bg-secondary text-white">
-                                <i class="fas fa-list"></i> Lista de Administradores
+                                <i class="fas fa-users"></i> Administradores
                             </div>
                             <div class="card-body table-responsive">
                                 <table class="table table-hover table-striped">
@@ -1331,22 +1334,31 @@ if (isset($_GET['generar_aleatorio'])) {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <?php if (empty($administradores)): ?>
-                                        <tr>
-                                            <td colspan="4" class="text-center text-muted">No hay administradores.</td>
-                                        </tr>
-                                        <?php else: ?>
                                         <?php foreach ($administradores as $admin): ?>
                                         <tr>
                                             <td><?= htmlspecialchars($admin['usuario']) ?></td>
                                             <td><?= htmlspecialchars($admin['nombre'] ?? '—') ?></td>
                                             <td><?= $admin['activo'] ? '<span class="badge bg-success">Sí</span>' : '<span class="badge bg-secondary">No</span>' ?></td>
                                             <td class="table-actions">
-                                                <i class="fas fa-edit text-primary" onclick='editarAdmin(<?= htmlspecialchars(json_encode($admin)) ?>)'></i>
+                                                <i class="fas fa-edit text-primary" onclick="editarAdmin(this.dataset.admin)" data-admin="<?= htmlspecialchars(json_encode($admin, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>"></i>
+                                            <form method="post" style="display:inline; margin-left: 8px;" onsubmit="return confirm('¿Cambiar estado del administrador?')">
+                                                <input type="hidden" name="accion" value="toggle_admin_activo">
+                                                <input type="hidden" name="adminId" value="<?= $admin['id'] ?>">
+                                                <input type="hidden" name="nuevo_activo" value="<?= $admin['activo'] ? '0' : '1' ?>">
+                                                <button type="submit" class="btn btn-link text-<?= $admin['activo'] ? 'secondary' : 'success' ?> p-0" title="<?= $admin['activo'] ? 'Desactivar' : 'Activar' ?>">
+                                                    <i class="fas <?= $admin['activo'] ? 'fa-toggle-off' : 'fa-toggle-on' ?>"></i>
+                                                </button>
+                                            </form>
+                                            <?php if ($admin['id'] != 1): // No permitir eliminar el admin principal ?>
+                                            <form method="post" style="display:inline; margin-left: 8px;" onsubmit="return confirm('¿Eliminar este administrador?')">
+                                                <input type="hidden" name="accion" value="eliminar_admin">
+                                                <input type="hidden" name="adminId" value="<?= $admin['id'] ?>">
+                                                <button type="submit" class="btn btn-link text-danger p-0"><i class="fas fa-trash"></i> Eliminar</button>
+                                            </form>
+                                            <?php endif; ?>
                                             </td>
                                         </tr>
                                         <?php endforeach; ?>
-                                        <?php endif; ?>
                                     </tbody>
                                 </table>
                             </div>
@@ -1354,6 +1366,9 @@ if (isset($_GET['generar_aleatorio'])) {
                     </div>
                 </div>
             </div>
+
+            <!-- Pestaña Contenido / Correos -->
+            <div class="tab-pane fade <?= ($tabActiva === 'config') ? 'show active' : '' ?>" id="configuracion" role="tabpanel">
                 <div class="row">
                     <div class="col-lg-6">
                         <div class="card mb-4">
@@ -1503,8 +1518,7 @@ if (isset($_GET['generar_aleatorio'])) {
                         </div>
                     </div>
                 </div>
-        </div>
-    </div>
+            </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
@@ -1564,11 +1578,21 @@ if (isset($_GET['generar_aleatorio'])) {
 
         // Funciones para Cursos
         function editarCurso(curso) {
+            if (typeof curso === 'string') {
+                try {
+                    curso = JSON.parse(curso);
+                } catch (e) {
+                    console.error('Error parsing curso JSON:', e, curso);
+                    return;
+                }
+            }
             document.getElementById('cursoId').value = curso.id;
             document.getElementById('cursoNombre').value = curso.nombre;
             document.getElementById('cursoDescripcion').value = curso.descripcion || '';
             document.getElementById('cursoTipo').value = curso.id_tipo || 1;
             document.getElementById('cursoIcono').value = curso.icono || 'fa-book';
+            document.getElementById('cursoPrecio').value = curso.precio !== null && curso.precio !== undefined ? curso.precio : '';
+            document.getElementById('cursoStripeLink').value = curso.stripe_link || '';
             document.getElementById('cursoActivoCheck').checked = curso.activo == 1;
             
             // Actualizar previsualización del icono
@@ -1586,6 +1610,8 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('formCurso').reset();
             document.getElementById('cursoActivoCheck').checked = true;
             document.getElementById('cursoIcono').value = 'fa-book';
+            document.getElementById('cursoPrecio').value = '';
+            document.getElementById('cursoStripeLink').value = '';
             document.getElementById('iconoPreview').className = 'fas fa-book';
             toggleIconoCurso();
         }
@@ -1593,8 +1619,16 @@ if (isset($_GET['generar_aleatorio'])) {
         function toggleIconoCurso() {
             const tipo = document.getElementById('cursoTipo').value;
             const iconoSection = document.getElementById('iconoSection');
+            const precioSection = document.getElementById('cursoPrecioSection');
+            const stripeSection = document.getElementById('cursoStripeSection');
             if (iconoSection) {
                 iconoSection.style.display = tipo === '2' ? 'none' : 'block';
+            }
+            if (precioSection) {
+                precioSection.style.display = tipo === '1' ? 'block' : 'none';
+            }
+            if (stripeSection) {
+                stripeSection.style.display = tipo === '1' ? 'block' : 'none';
             }
         }
 
@@ -1612,19 +1646,45 @@ if (isset($_GET['generar_aleatorio'])) {
             if (cursoId) {
                 // Habilitar el select de niveles
                 document.getElementById('nivelSelect').disabled = false;
+                // Limpiar campos
+                document.getElementById('precioNivelInput').value = '';
+                document.getElementById('stripeLinkNivel').value = '';
+                document.getElementById('cursoNivelOriginal').value = '';
+            } else {
+                document.getElementById('nivelSelect').disabled = true;
+            }
+        }
+
+        function cargarPrecioNivel() {
+            const cursoId = document.getElementById('cursoNivelSelect').value;
+            const nivelId = document.getElementById('nivelSelect').value;
+            
+            if (cursoId && nivelId) {
+                // Buscar si existe precio para este curso y nivel
+                fetch(`?cargar_precio_nivel=1&curso=${cursoId}&nivel=${nivelId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success && data.precio) {
+                            document.getElementById('precioNivelInput').value = data.precio.precio;
+                            document.getElementById('stripeLinkNivel').value = data.precio.stripe_link;
+                            document.getElementById('cursoNivelOriginal').value = `${cursoId}-${nivelId}`;
+                        } else {
+                            document.getElementById('precioNivelInput').value = '';
+                            document.getElementById('stripeLinkNivel').value = '';
+                            document.getElementById('cursoNivelOriginal').value = '';
+                        }
+                    })
+                    .catch(error => console.error('Error cargando precio:', error));
             }
         }
 
         function editarPreciosNivel(cursoId) {
             // Seleccionar el curso en el formulario de precios
             document.getElementById('cursoNivelSelect').value = cursoId;
-            document.getElementById('cursoNivelOriginal').value = cursoId + '-' + document.getElementById('nivelSelect').value;
+            cargarNivelesDisponibles();
             
             // Enfocar el formulario de precios
-            document.getElementById('cursoNivelSelect').focus();
-            
-            // Mostrar mensaje
-            alert('Selecciona el nivel y configura el precio para este curso.');
+            document.getElementById('cursoNivelSelect').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
         function limpiarFormularioPrecioNivel() {
@@ -1636,22 +1696,30 @@ if (isset($_GET['generar_aleatorio'])) {
         }
 
         function editarAdmin(admin) {
+            if (typeof admin === 'string') {
+                try {
+                    admin = JSON.parse(admin);
+                } catch (e) {
+                    console.error('Error parsing admin JSON:', e, admin);
+                    return;
+                }
+            }
             document.getElementById('adminId').value = admin.id;
-            document.getElementById('usuarioAdmin').value = admin.usuario;
-            document.getElementById('nombreAdmin').value = admin.nombre || '';
-            document.getElementById('passwordAdmin').value = '';
-            document.getElementById('activoAdminCheck').checked = admin.activo == 1;
+            document.getElementById('adminUsuario').value = admin.usuario;
+            document.getElementById('adminNombre').value = admin.nombre || '';
+            document.getElementById('adminPassword').value = '';
+            document.getElementById('adminActivoCheck').checked = admin.activo == 1;
             document.getElementById('requiredPassword').textContent = '';
-            document.getElementById('passwordAdmin').removeAttribute('required');
-            document.getElementById('usuarioAdmin').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.getElementById('adminPassword').removeAttribute('required');
+            document.getElementById('adminUsuario').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
         function limpiarFormularioAdmin() {
             document.getElementById('adminId').value = '';
             document.getElementById('formAdmin').reset();
-            document.getElementById('activoAdminCheck').checked = true;
+            document.getElementById('adminActivoCheck').checked = true;
             document.getElementById('requiredPassword').textContent = '*';
-            document.getElementById('passwordAdmin').setAttribute('required', 'required');
+            document.getElementById('adminPassword').setAttribute('required', 'required');
         }
 
         // Actualizar previsualización del icono mientras se escribe
@@ -1830,15 +1898,32 @@ if (isset($_GET['generar_aleatorio'])) {
                 toggleEmailFields();
             }
             
+            // Event listeners para precios por nivel
+            const cursoNivelSelect = document.getElementById('cursoNivelSelect');
+            const nivelSelect = document.getElementById('nivelSelect');
+            if (cursoNivelSelect) {
+                cursoNivelSelect.addEventListener('change', cargarNivelesDisponibles);
+                cargarNivelesDisponibles(); // Inicializar
+            }
+            if (nivelSelect) {
+                nivelSelect.addEventListener('change', cargarPrecioNivel);
+            }
+            
             // Auto-ocultar alertas después de 5 segundos
             setTimeout(function() {
                 const alerts = document.querySelectorAll('.alert');
                 alerts.forEach(function(alert) {
-                    // Crear y dispatch event de cierre
                     const bsAlert = new bootstrap.Alert(alert);
                     bsAlert.close();
                 });
             }, 5000);
+
+            // Limpiar parámetros de URL para que el mensaje no persista al recargar
+            if (window.location.search) {
+                const url = new URL(window.location);
+                url.search = '';
+                window.history.replaceState({}, document.title, url.pathname + url.hash);
+            }
         });
     </script>
 </body>

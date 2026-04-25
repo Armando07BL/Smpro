@@ -27,7 +27,7 @@ try {
     
     // Obtener cursos normales (id_tipo = 1)
     $stmtNormales = $pdo->prepare("
-        SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo,
+        SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.precio, c.stripe_link,
                tc.nombre as tipo
         FROM cursos c
         JOIN tipos_curso tc ON c.id_tipo = tc.id
@@ -39,7 +39,7 @@ try {
 
     // Obtener cursos por nivel (id_tipo = 2)
     $stmtPorNivel = $pdo->prepare("
-        SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo,
+        SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.precio, c.stripe_link,
                tc.nombre as tipo
         FROM cursos c
         JOIN tipos_curso tc ON c.id_tipo = tc.id
@@ -114,12 +114,16 @@ try {
         
         // Si hay socios, usar el primer socio por defecto
         if (!empty($curso['socios'])) {
-            $curso['precio'] = $curso['socios'][0]['precio'];
-            $curso['stripe_link'] = $curso['socios'][0]['stripe_link'];
+            if ($curso['precio'] === null && isset($curso['socios'][0]['precio'])) {
+                $curso['precio'] = $curso['socios'][0]['precio'];
+            }
+            if (empty($curso['stripe_link']) && !empty($curso['socios'][0]['stripe_link'])) {
+                $curso['stripe_link'] = $curso['socios'][0]['stripe_link'];
+            }
             $curso['tiene_socio'] = true;
         } else {
-            $curso['precio'] = null;
-            $curso['stripe_link'] = null;
+            $curso['precio'] = $curso['precio'] !== null ? $curso['precio'] : null;
+            $curso['stripe_link'] = $curso['stripe_link'] !== null ? $curso['stripe_link'] : null;
             $curso['tiene_socio'] = false;
         }
     }
