@@ -3,10 +3,9 @@ session_start();
 
 // Configuración de la base de datos
 define('DB_HOST', 'localhost');
-define('DB_NAME', 'smpro_bd');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-
+define('DB_NAME', 'u274804667_dbsmpro');
+define('DB_USER', 'u274804667_smpro');
+define('DB_PASS', '*+8BLZdvIa7');
 // Zona horaria
 date_default_timezone_set('America/Mexico_City');
 

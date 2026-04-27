@@ -2,6 +2,9 @@
 date_default_timezone_set('America/Mexico_City');
 header('Content-Type: application/json');
 
+require_once __DIR__ . '/admin/config.php';
+require_once __DIR__ . '/admin/site_content.php';
+
 // Activar reporte de errores para depuración (luego se puede desactivar)
 error_reporting(E_ALL);
 ini_set('display_errors', 0); // No mostrar en salida, solo log
@@ -30,18 +33,10 @@ if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
     exit;
 }
 
-// ============================================
-// CONFIGURACIÓN DESDE site_config.json
-// ============================================
 $emailAdmin = 'contacto@smpro.mx';
 $configFile = __DIR__ . '/site_config.json';
-$siteConfig = [];
-if (file_exists($configFile)) {
-    $content = file_get_contents($configFile);
-    $siteConfig = json_decode($content, true) ?: [];
-}
-
-$masterClassConfig = $siteConfig['masterClass'] ?? [];
+$pdo = getDB();
+$masterClassConfig = getMasterClassContent($pdo, $configFile);
 $masterClassTitle = $masterClassConfig['title'] ?? 'Master Class: Primeros auxilios en TI -ver 3';
 $linkZoom = $masterClassConfig['zoom_link'] ?? 'https://us06web.zoom.us/j/85484884997?pwd=xn3oaycqnuONfpArU3mBRC1aHALzYy.1';
 $meetingID = $masterClassConfig['meeting_id'] ?? '854 8488 4997';

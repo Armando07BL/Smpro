@@ -3,6 +3,7 @@ use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
 require_once 'config.php';
+require_once __DIR__ . '/site_content.php';
 requerirAutenticacion();
 
 $phpmailerFiles = [
@@ -89,6 +90,52 @@ function enviarCorreoPHPMailer($destinatario, $asunto, $cuerpoHTML, $fromEmail, 
     }
 }
 
+function normalizarTipoEvento($tipo) {
+    $tipo = strtolower(trim((string)$tipo));
+    $permitidos = ['masterclass', 'curso', 'taller', 'webinar', 'evento'];
+    return in_array($tipo, $permitidos, true) ? $tipo : 'evento';
+}
+
+function inferirTipoEvento($evento, $masterClassConfig = []) {
+    $tipo = normalizarTipoEvento($evento['tipo'] ?? '');
+    if ($tipo !== 'evento' || !empty($evento['tipo'])) {
+        return $tipo;
+    }
+
+    $titulo = strtolower(trim((string)($evento['titulo'] ?? '')));
+    $masterTitle = strtolower(trim((string)($masterClassConfig['title'] ?? '')));
+
+    if (($masterTitle !== '' && $titulo === $masterTitle) || strpos($titulo, 'master class') !== false) {
+        return 'masterclass';
+    }
+    if (strpos($titulo, 'webinar') !== false) {
+        return 'webinar';
+    }
+    if (strpos($titulo, 'taller') !== false) {
+        return 'taller';
+    }
+    if (strpos($titulo, 'curso') !== false) {
+        return 'curso';
+    }
+
+    return 'evento';
+}
+
+function etiquetaTipoEvento($tipo) {
+    switch (normalizarTipoEvento($tipo)) {
+        case 'masterclass':
+            return 'Master Class';
+        case 'curso':
+            return 'Curso';
+        case 'taller':
+            return 'Taller';
+        case 'webinar':
+            return 'Webinar';
+        default:
+            return 'Evento';
+    }
+}
+
 $pdo = getDB();
 $mensaje = '';
 $error = '';
@@ -116,13 +163,15 @@ if (isset($_GET['generar_aleatorio'])) {
 }
 
 $configPath = __DIR__ . '/../site_config.json';
-$siteConfig = [];
-if (file_exists($configPath)) {
-    $content = file_get_contents($configPath);
-    $siteConfig = json_decode($content, true) ?: [];
+$masterClassConfig = getMasterClassContent($pdo, $configPath);
+$calendarEventsConfig = getSiteEvents($pdo, $configPath);
+foreach ($calendarEventsConfig as &$calendarEvent) {
+    if (!is_array($calendarEvent)) {
+        $calendarEvent = [];
+    }
+    $calendarEvent['tipo'] = inferirTipoEvento($calendarEvent, $masterClassConfig);
 }
-$masterClassConfig = $siteConfig['masterClass'] ?? [];
-$calendarEventsConfig = $siteConfig['calendarEvents'] ?? [];
+unset($calendarEvent);
 
 // Procesar eliminación
 if (isset($_GET['eliminar']) && is_numeric($_GET['eliminar'])) {
@@ -174,10 +223,11 @@ if (isset($_GET['eliminar_socio_completo']) && is_numeric($_GET['eliminar_socio_
 }
 // Obtener lista de códigos con información relacionada
 $stmt = $pdo->query("
-    SELECT c.*, s.nombre AS socio, cu.nombre AS curso
+    SELECT c.*, s.nombre AS socio, cu.nombre AS curso, n.nombre AS nivel_nombre
     FROM codigos c
     JOIN socios s ON c.id_socio = s.id
     JOIN cursos cu ON c.id_curso = cu.id
+    LEFT JOIN niveles n ON c.id_nivel = n.id
     ORDER BY c.fecha_creacion DESC
 ");
 $codigos = $stmt->fetchAll();
@@ -193,26 +243,32 @@ $tiposCurso = $pdo->query("SELECT id, nombre FROM tipos_curso WHERE activo = 1 O
 $niveles = $pdo->query("SELECT id, nombre, orden FROM niveles WHERE activo = 1 ORDER BY orden")->fetchAll();
 
 // Obtener todos los cursos
+// Include precio/link desde socio_curso como fallback para cursos normales
 $cursos = $pdo->query("
-    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo, c.precio, c.stripe_link, tc.nombre as tipo_nombre
+    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo,
+           c.precio, c.stripe_link, tc.nombre as tipo_nombre
     FROM cursos c
     JOIN tipos_curso tc ON c.id_tipo = tc.id
     ORDER BY c.id_tipo, c.nombre
 ")->fetchAll();
 
 // Obtener cursos normales (id_tipo = 1)
+// Include precio/link desde socio_curso como fallback
 $cursosNormales = $pdo->query("
-    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo, c.precio, c.stripe_link
+    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo,
+           c.precio, c.stripe_link
     FROM cursos c
-    WHERE c.id_tipo = 1 AND c.activo = 1 
+    WHERE c.id_tipo = 1 AND c.activo = 1
     ORDER BY c.nombre
 ")->fetchAll();
 
 // Obtener cursos por nivel (id_tipo = 2)
+// Include precio/link desde curso_nivel como fallback
 $cursosPorNivel = $pdo->query("
-    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo, c.precio, c.stripe_link
+    SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo,
+           c.precio, c.stripe_link
     FROM cursos c
-    WHERE c.id_tipo = 2 AND c.activo = 1 
+    WHERE c.id_tipo = 2 AND c.activo = 1
     ORDER BY c.nombre
 ")->fetchAll();
 
@@ -233,21 +289,91 @@ try {
 } catch (PDOException $e) {
     // Si no existe la columna, seguimos usando la liga del socio/curso
 }
-// Obtener relaciones socio-curso con precios y links
+$codigoTieneNivel = false;
+try {
+    $stmtColNivel = $pdo->query("SHOW COLUMNS FROM codigos LIKE 'id_nivel'");
+    if ($stmtColNivel && $stmtColNivel->fetch()) {
+        $codigoTieneNivel = true;
+    }
+} catch (PDOException $e) {
+    // Si no existe la columna, no se podran guardar descuentos por nivel
+}
+// Obtener relaciones socio-curso
 $socioCursos = $pdo->query(
-    "SELECT sc.*, s.nombre AS socio_nombre, cu.nombre AS curso_nombre
+    "SELECT sc.id_socio, sc.id_curso, s.nombre AS socio_nombre, cu.nombre AS curso_nombre
     FROM socio_curso sc
     JOIN socios s ON sc.id_socio = s.id
     JOIN cursos cu ON sc.id_curso = cu.id
     ORDER BY s.nombre, cu.nombre"
 )->fetchAll();
-
-// Crear lookup para mostrar precio/link de socio cuando el curso no tiene valor directo
 $cursoPrecioPorSocio = [];
-foreach ($socioCursos as $rel) {
-    if (!isset($cursoPrecioPorSocio[$rel['id_curso']])) {
-        $cursoPrecioPorSocio[$rel['id_curso']] = $rel;
+$nivelesPorCursoMap = [];
+foreach ($preciosPorNivel as $precioNivel) {
+    $nivelesPorCursoMap[$precioNivel['id_curso']][] = [
+        'id' => (int)$precioNivel['id_nivel'],
+        'nombre' => $precioNivel['nivel_nombre'],
+    ];
+}
+
+$eventosCorreoManual = [];
+$eventosCorreoManualPorTitulo = [];
+if (!empty($masterClassConfig['title']) && !empty($masterClassConfig['date']) && !empty($masterClassConfig['time'])) {
+    $masterEvent = [
+        'titulo' => $masterClassConfig['title'],
+        'fecha' => $masterClassConfig['date'],
+        'hora' => $masterClassConfig['time'],
+        'tipo' => 'masterclass',
+        'modalidad' => $masterClassConfig['modalidad'] ?? '',
+        'link_zoom' => $masterClassConfig['zoom_link'] ?? '',
+        'meeting_id' => $masterClassConfig['meeting_id'] ?? '',
+        'meeting_password' => $masterClassConfig['meeting_password'] ?? '',
+    ];
+    $eventosCorreoManual[] = $masterEvent;
+    $eventosCorreoManualPorTitulo[$masterEvent['titulo']] = true;
+}
+foreach ($calendarEventsConfig as $eventoConfig) {
+    $tituloEvento = trim((string)($eventoConfig['titulo'] ?? ''));
+    if ($tituloEvento === '' || isset($eventosCorreoManualPorTitulo[$tituloEvento])) {
+        continue;
     }
+    $eventoEmail = [
+        'titulo' => $tituloEvento,
+        'fecha' => trim((string)($eventoConfig['fecha'] ?? '')),
+        'hora' => trim((string)($eventoConfig['hora'] ?? '')),
+        'tipo' => inferirTipoEvento($eventoConfig, $masterClassConfig),
+        'modalidad' => trim((string)($eventoConfig['modalidad'] ?? '')),
+        'link_zoom' => '',
+        'meeting_id' => '',
+        'meeting_password' => '',
+    ];
+    if (!empty($masterClassConfig['title']) && $tituloEvento === $masterClassConfig['title']) {
+        $eventoEmail['link_zoom'] = $masterClassConfig['zoom_link'] ?? '';
+        $eventoEmail['meeting_id'] = $masterClassConfig['meeting_id'] ?? '';
+        $eventoEmail['meeting_password'] = $masterClassConfig['meeting_password'] ?? '';
+    }
+    $eventosCorreoManual[] = $eventoEmail;
+    $eventosCorreoManualPorTitulo[$tituloEvento] = true;
+}
+
+$opcionesInscripcionCorreo = [];
+$opcionesInscripcionCorreoMap = [];
+if (!empty($masterClassConfig['title'])) {
+    $opcionesInscripcionCorreo[] = $masterClassConfig['title'];
+    $opcionesInscripcionCorreoMap[$masterClassConfig['title']] = true;
+}
+foreach ($cursos as $cursoOpcion) {
+    if (empty($cursoOpcion['nombre']) || isset($opcionesInscripcionCorreoMap[$cursoOpcion['nombre']])) {
+        continue;
+    }
+    $opcionesInscripcionCorreo[] = $cursoOpcion['nombre'];
+    $opcionesInscripcionCorreoMap[$cursoOpcion['nombre']] = true;
+}
+foreach ($eventosCorreoManual as $eventoCorreo) {
+    if (empty($eventoCorreo['titulo']) || isset($opcionesInscripcionCorreoMap[$eventoCorreo['titulo']])) {
+        continue;
+    }
+    $opcionesInscripcionCorreo[] = $eventoCorreo['titulo'];
+    $opcionesInscripcionCorreoMap[$eventoCorreo['titulo']] = true;
 }
 
 // Obtener administradores
@@ -261,38 +387,85 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
         $codigo = trim($_POST['codigo']);
         $id_socio = (int)$_POST['id_socio'];
         $id_curso = (int)$_POST['id_curso'];
+        $id_nivel = ($codigoTieneNivel && !empty($_POST['id_nivel_codigo'])) ? (int)$_POST['id_nivel_codigo'] : null;
         $precio_especial = $_POST['precio_especial'] !== '' ? $_POST['precio_especial'] : null;
         $stripe_link_codigo = trim($_POST['stripe_link_codigo'] ?? '');
         $stripe_link_codigo = $stripe_link_codigo !== '' ? $stripe_link_codigo : null;
         $fecha_expiracion = !empty($_POST['fecha_expiracion']) ? $_POST['fecha_expiracion'] : null;
         $activo = isset($_POST['activo']) ? 1 : 0;
 
+        $stmtCursoSeleccionado = $pdo->prepare("
+            SELECT c.id, c.id_tipo, tc.nombre AS tipo_nombre
+            FROM cursos c
+            JOIN tipos_curso tc ON c.id_tipo = tc.id
+            WHERE c.id = ?
+        ");
+        $stmtCursoSeleccionado->execute([$id_curso]);
+        $cursoSeleccionado = $stmtCursoSeleccionado->fetch(PDO::FETCH_ASSOC);
+        $esCursoPorNivel = $cursoSeleccionado && (($cursoSeleccionado['tipo_nombre'] ?? '') === 'por_nivel' || (int)($cursoSeleccionado['id_tipo'] ?? 0) === 2);
+
+        if (!$cursoSeleccionado) {
+            $error = 'Selecciona un curso valido.';
+        } elseif ($esCursoPorNivel && !$codigoTieneNivel) {
+            $error = 'La tabla de codigos aun no tiene el campo de nivel. Actualiza la estructura para usar descuentos por nivel.';
+        } elseif ($esCursoPorNivel && !$id_nivel) {
+            $error = 'Selecciona el nivel al que aplicara el descuento.';
+        } elseif (!$esCursoPorNivel) {
+            $id_nivel = null;
+        }
+
         // Asegurarse de que exista el precio y link fijo del socio para ese curso
         $stmtValidacion = $pdo->prepare("SELECT 1 FROM socio_curso WHERE id_socio = ? AND id_curso = ?");
         $stmtValidacion->execute([$id_socio, $id_curso]);
-        if (!$stmtValidacion->fetch()) {
+        if ($error === '' && $esCursoPorNivel) {
+            $stmtNivelValido = $pdo->prepare("SELECT 1 FROM curso_nivel WHERE id_curso = ? AND id_nivel = ?");
+            $stmtNivelValido->execute([$id_curso, $id_nivel]);
+            if (!$stmtNivelValido->fetch()) {
+                $error = 'Ese curso no tiene configurado el nivel seleccionado.';
+            }
+        }
+        if ($error === '' && !$stmtValidacion->fetch()) {
             $error = 'Antes de crear el código debes asignar un precio y link de Stripe fijo para ese socio y curso en Socios y Precios.';
         } else {
             try {
                 if ($id) {
-                    if ($codigoTieneStripeLink) {
-                        $sql = "UPDATE codigos SET codigo = ?, id_socio = ?, id_curso = ?, precio_especial = ?, fecha_expiracion = ?, activo = ?, stripe_link = ? WHERE id = ?";
-                        $params = [$codigo, $id_socio, $id_curso, $precio_especial, $fecha_expiracion, $activo, $stripe_link_codigo, $id];
-                    } else {
-                        $sql = "UPDATE codigos SET codigo = ?, id_socio = ?, id_curso = ?, precio_especial = ?, fecha_expiracion = ?, activo = ? WHERE id = ?";
-                        $params = [$codigo, $id_socio, $id_curso, $precio_especial, $fecha_expiracion, $activo, $id];
+                    $campos = [
+                        'codigo = ?',
+                        'id_socio = ?',
+                        'id_curso = ?',
+                        'precio_especial = ?',
+                        'fecha_expiracion = ?',
+                        'activo = ?',
+                    ];
+                    $params = [$codigo, $id_socio, $id_curso, $precio_especial, $fecha_expiracion, $activo];
+                    if ($codigoTieneNivel) {
+                        $campos[] = 'id_nivel = ?';
+                        $params[] = $id_nivel;
                     }
+                    if ($codigoTieneStripeLink) {
+                        $campos[] = 'stripe_link = ?';
+                        $params[] = $stripe_link_codigo;
+                    }
+                    $params[] = $id;
+                    $sql = "UPDATE codigos SET " . implode(', ', $campos) . " WHERE id = ?";
                     $stmt = $pdo->prepare($sql);
                     $stmt->execute($params);
                     $mensaje = 'Código actualizado.';
                 } else {
-                    if ($codigoTieneStripeLink) {
-                        $sql = "INSERT INTO codigos (codigo, id_socio, id_curso, precio_especial, fecha_expiracion, activo, stripe_link) VALUES (?, ?, ?, ?, ?, ?, ?)";
-                        $params = [$codigo, $id_socio, $id_curso, $precio_especial, $fecha_expiracion, $activo, $stripe_link_codigo];
-                    } else {
-                        $sql = "INSERT INTO codigos (codigo, id_socio, id_curso, precio_especial, fecha_expiracion, activo) VALUES (?, ?, ?, ?, ?, ?)";
-                        $params = [$codigo, $id_socio, $id_curso, $precio_especial, $fecha_expiracion, $activo];
+                    $columnas = ['codigo', 'id_socio', 'id_curso', 'precio_especial', 'fecha_expiracion', 'activo'];
+                    $placeholders = ['?', '?', '?', '?', '?', '?'];
+                    $params = [$codigo, $id_socio, $id_curso, $precio_especial, $fecha_expiracion, $activo];
+                    if ($codigoTieneNivel) {
+                        $columnas[] = 'id_nivel';
+                        $placeholders[] = '?';
+                        $params[] = $id_nivel;
                     }
+                    if ($codigoTieneStripeLink) {
+                        $columnas[] = 'stripe_link';
+                        $placeholders[] = '?';
+                        $params[] = $stripe_link_codigo;
+                    }
+                    $sql = "INSERT INTO codigos (" . implode(', ', $columnas) . ") VALUES (" . implode(', ', $placeholders) . ")";
                     $stmt = $pdo->prepare($sql);
                     $stmt->execute($params);
                     $mensaje = 'Código creado.';
@@ -335,23 +508,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
         $original_curso_id = !empty($_POST['socioCursoOriginalCursoId']) ? (int)$_POST['socioCursoOriginalCursoId'] : null;
         $id_socio = (int)$_POST['id_socio_rel'];
         $id_curso = (int)$_POST['id_curso_rel'];
-        $precio = $_POST['precio'] !== '' ? $_POST['precio'] : null;
-        $stripe_link = trim($_POST['stripe_link'] ?? '');
 
-        if ($precio === null || $stripe_link === '') {
-            $error = 'Ingresa precio y link de Stripe.';
-        } else {
+        if (!$id_socio || !$id_curso) {
+            $error = 'Selecciona un socio y un curso.';
+        } elseif ($error === '') {
             try {
                 if ($original_socio_id && $original_curso_id) {
-                    $sql = "UPDATE socio_curso SET id_socio = ?, id_curso = ?, precio = ?, stripe_link = ? WHERE id_socio = ? AND id_curso = ?";
+                    $sql = "UPDATE socio_curso SET id_socio = ?, id_curso = ? WHERE id_socio = ? AND id_curso = ?";
                     $stmt = $pdo->prepare($sql);
-                    $stmt->execute([$id_socio, $id_curso, $precio, $stripe_link, $original_socio_id, $original_curso_id]);
-                    $mensaje = 'Precio y link actualizados.';
+                    $stmt->execute([$id_socio, $id_curso, $original_socio_id, $original_curso_id]);
+                    $mensaje = 'Relacion socio-curso actualizada.';
                 } else {
-                    $sql = "INSERT INTO socio_curso (id_socio, id_curso, precio, stripe_link) VALUES (?, ?, ?, ?)";
+                    $sql = "INSERT INTO socio_curso (id_socio, id_curso) VALUES (?, ?)";
                     $stmt = $pdo->prepare($sql);
-                    $stmt->execute([$id_socio, $id_curso, $precio, $stripe_link]);
-                    $mensaje = 'Registro de socio-curso agregado.';
+                    $stmt->execute([$id_socio, $id_curso]);
+                    $mensaje = 'Relacion socio-curso agregada.';
                 }
                 header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=precios');
                 exit;
@@ -359,7 +530,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
                 $error = 'Error: ' . $e->getMessage();
             }
         }
-    } elseif ($_POST['accion'] === 'guardar_config') {
+    } elseif ($_POST['accion'] === 'guardar_masterclass') {
         $masterClassTitle = trim($_POST['masterClassTitle'] ?? '');
         $masterClassDescription = trim($_POST['masterClassDescription'] ?? '');
         $masterClassDate = trim($_POST['masterClassDate'] ?? '');
@@ -369,18 +540,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
         $masterClassZoomLink = trim($_POST['masterClassZoomLink'] ?? '');
         $masterClassMeetingId = trim($_POST['masterClassMeetingId'] ?? '');
         $masterClassMeetingPassword = trim($_POST['masterClassMeetingPassword'] ?? '');
-        $calendarEventsJson = trim($_POST['calendarEventsJson'] ?? '');
 
         if (!$masterClassTitle || !$masterClassDate || !$masterClassTime) {
             $error = 'Ingresa título, fecha y hora de la Master Class.';
         } else {
-            $calendarEvents = [];
-            if ($calendarEventsJson) {
-                $calendarEvents = json_decode($calendarEventsJson, true) ?: [];
-            }
-
-            $newConfig = [
-                'masterClass' => [
+            try {
+                $masterPayload = [
                     'title' => $masterClassTitle,
                     'description' => $masterClassDescription,
                     'date' => $masterClassDate,
@@ -390,15 +555,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
                     'zoom_link' => $masterClassZoomLink,
                     'meeting_id' => $masterClassMeetingId,
                     'meeting_password' => $masterClassMeetingPassword,
-                ],
-                'calendarEvents' => $calendarEvents,
-            ];
-
-            if (file_put_contents($configPath, json_encode($newConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) === false) {
-                $error = 'No se pudo guardar la configuración. Verifica permisos de escritura.';
-            } else {
+                ];
+                saveMasterClassContent($pdo, $masterPayload);
+                exportSiteContentToJson($pdo, $configPath);
                 header('Location: index.php?msg=' . urlencode('Configuración guardada correctamente.') . '&tab=config');
                 exit;
+            } catch (Throwable $e) {
+                $error = 'No se pudo guardar la configuración. ' . $e->getMessage();
+            }
+        }
+    } elseif ($_POST['accion'] === 'guardar_eventos') {
+        $calendarEventsJson = trim($_POST['calendarEventsJson'] ?? '');
+        $calendarEvents = [];
+
+        if ($calendarEventsJson !== '') {
+            $calendarEvents = json_decode($calendarEventsJson, true);
+            if (!is_array($calendarEvents)) {
+                $calendarEvents = null;
+            }
+        }
+
+        if ($calendarEvents === null) {
+            $error = 'Los eventos del calendario no tienen un formato valido.';
+        } else {
+            $calendarEvents = array_values(array_filter(array_map(function ($evento) use ($masterClassConfig) {
+                if (!is_array($evento)) {
+                    return null;
+                }
+                $fecha = trim((string)($evento['fecha'] ?? ''));
+                $hora = trim((string)($evento['hora'] ?? ''));
+                $titulo = trim((string)($evento['titulo'] ?? ''));
+                if ($fecha === '' || $hora === '' || $titulo === '') {
+                    return null;
+                }
+                return [
+                    'tipo' => inferirTipoEvento($evento, $masterClassConfig),
+                    'fecha' => $fecha,
+                    'hora' => $hora,
+                    'titulo' => $titulo,
+                    'modalidad' => trim((string)($evento['modalidad'] ?? '')),
+                ];
+            }, $calendarEvents), static function ($evento) {
+                return $evento !== null;
+            }));
+
+            try {
+                replaceSiteEvents($pdo, $calendarEvents);
+                exportSiteContentToJson($pdo, $configPath);
+                header('Location: index.php?msg=' . urlencode('Eventos del calendario guardados correctamente.') . '&tab=config');
+                exit;
+            } catch (Throwable $e) {
+                $error = 'No se pudo guardar la configuracion de eventos. ' . $e->getMessage();
             }
         }
     } elseif ($_POST['accion'] === 'enviar_correo_manual') {
@@ -558,11 +765,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
                     $error = 'Esta asociación ya existe. Configura el precio y link en la pestaña "Socios y Precios".';
                 } else {
                     // Crear asociación con precio y link por defecto
-                    $precio_defecto = 0;
-                    $link_defecto = '';
-                    $sql = "INSERT INTO socio_curso (id_socio, id_curso, precio, stripe_link) VALUES (?, ?, ?, ?)";
+                    $sql = "INSERT INTO socio_curso (id_socio, id_curso) VALUES (?, ?)";
                     $stmt = $pdo->prepare($sql);
-                    $stmt->execute([$id_socio, $id_curso, $precio_defecto, $link_defecto]);
+                    $stmt->execute([$id_socio, $id_curso]);
                     $mensaje = 'Socio asociado al curso. Ahora configura el precio y link en la pestaña "Socios y Precios".';
                 }
                 header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=socios');
@@ -834,8 +1039,14 @@ if (isset($_GET['generar_aleatorio'])) {
                                     <select class="form-select" name="id_curso" id="cursoSelect" required>
                                         <option value="">Seleccione...</option>
                                         <?php foreach ($cursos as $c): ?>
-                                            <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['nombre']) ?></option>
+                                            <option value="<?= $c['id'] ?>" data-tipo="<?= htmlspecialchars($c['tipo_nombre']) ?>"><?= htmlspecialchars($c['nombre']) ?></option>
                                         <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 mb-3" id="codigoNivelSection" style="display: none;">
+                                    <label class="form-label">Nivel con descuento *</label>
+                                    <select class="form-select" name="id_nivel_codigo" id="codigoNivelSelect">
+                                        <option value="">Seleccione nivel...</option>
                                     </select>
                                 </div>
                                 <div class="col-md-3 mb-3">
@@ -888,7 +1099,12 @@ if (isset($_GET['generar_aleatorio'])) {
                                 <tr>
                                     <td><?= htmlspecialchars($cod['codigo']) ?></td>
                                     <td><?= htmlspecialchars($cod['socio']) ?></td>
-                                    <td><?= htmlspecialchars($cod['curso']) ?></td>
+                                    <td>
+                                        <?= htmlspecialchars($cod['curso']) ?>
+                                        <?php if (!empty($cod['nivel_nombre'])): ?>
+                                            <div><small class="text-muted">Nivel: <?= htmlspecialchars($cod['nivel_nombre']) ?></small></div>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><?= $cod['precio_especial'] ? '$' . number_format($cod['precio_especial'], 2) : '—' ?></td>
                                     <td><?= !empty($cod['stripe_link']) ? '<a href="' . htmlspecialchars($cod['stripe_link']) . '" target="_blank" rel="noopener noreferrer">Ver link</a>' : '—' ?></td>
                                     <td><?= $cod['fecha_expiracion'] ? date('d/m/Y H:i', strtotime($cod['fecha_expiracion'])) : 'Sin expiración' ?></td>
@@ -1376,58 +1592,82 @@ if (isset($_GET['generar_aleatorio'])) {
                                 <i class="fas fa-cog"></i> Configuración de Master Class y Calendario
                             </div>
                             <div class="card-body">
-                                <form method="post" id="formConfiguracion" class="needs-validation" novalidate>
-                                    <input type="hidden" name="accion" value="guardar_config">
-                                    <div class="mb-3">
-                                        <label class="form-label">Título Master Class *</label>
-                                        <input type="text" class="form-control" name="masterClassTitle" value="<?= htmlspecialchars($masterClassConfig['title'] ?? '') ?>" required>
-                                        <div class="invalid-feedback">Ingresa un título para la Master Class.</div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label class="form-label">Descripción Master Class</label>
-                                        <textarea class="form-control" name="masterClassDescription" rows="3"><?= htmlspecialchars($masterClassConfig['description'] ?? '') ?></textarea>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label">Fecha Master Class *</label>
-                                            <input type="date" class="form-control" name="masterClassDate" value="<?= htmlspecialchars($masterClassConfig['date'] ?? '') ?>" required>
-                                            <div class="invalid-feedback">Selecciona la fecha de la Master Class.</div>
+                                <div class="alert alert-light border mb-3">
+                                    Edita aqui solo la Master Class destacada que aparece en la pagina publica.
+                                </div>
+                                <form method="post" id="formMasterClass" class="needs-validation" novalidate>
+                                    <input type="hidden" id="configActionInput" name="accion" value="guardar_masterclass">
+                                    <div class="card border mb-3">
+                                        <div class="card-header">
+                                            <i class="fas fa-star"></i> Master Class
                                         </div>
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label">Horario Master Class *</label>
-                                            <input type="time" class="form-control" name="masterClassTime" value="<?= htmlspecialchars($masterClassConfig['time'] ?? '') ?>" required>
-                                            <div class="invalid-feedback">Selecciona la hora de la Master Class.</div>
+                                        <div class="card-body">
+                                            <div class="mb-3">
+                                                <label class="form-label">Título Master Class *</label>
+                                                <input type="text" class="form-control" name="masterClassTitle" value="<?= htmlspecialchars($masterClassConfig['title'] ?? '') ?>" required>
+                                                <div class="invalid-feedback">Ingresa un título para la Master Class.</div>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label">Descripción Master Class</label>
+                                                <textarea class="form-control" name="masterClassDescription" rows="3"><?= htmlspecialchars($masterClassConfig['description'] ?? '') ?></textarea>
+                                            </div>
+                                            <div class="row">
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label">Fecha Master Class *</label>
+                                                    <input type="date" class="form-control" name="masterClassDate" value="<?= htmlspecialchars($masterClassConfig['date'] ?? '') ?>" required>
+                                                    <div class="invalid-feedback">Selecciona la fecha de la Master Class.</div>
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label">Horario Master Class *</label>
+                                                    <input type="time" class="form-control" name="masterClassTime" value="<?= htmlspecialchars($masterClassConfig['time'] ?? '') ?>" required>
+                                                    <div class="invalid-feedback">Selecciona la hora de la Master Class.</div>
+                                                </div>
+                                            </div>
+                                            <div class="row">
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label">Duración</label>
+                                                    <input type="text" class="form-control" name="masterClassDuration" value="<?= htmlspecialchars($masterClassConfig['duration'] ?? '') ?>" placeholder="90 minutos">
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label">Modalidad</label>
+                                                    <input type="text" class="form-control" name="masterClassModalidad" value="<?= htmlspecialchars($masterClassConfig['modalidad'] ?? '') ?>" placeholder="Zoom en vivo">
+                                                </div>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label">Link Zoom</label>
+                                                <input type="url" class="form-control" name="masterClassZoomLink" value="<?= htmlspecialchars($masterClassConfig['zoom_link'] ?? '') ?>">
+                                            </div>
+                                            <div class="row">
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label">ID de reunión</label>
+                                                    <input type="text" class="form-control" name="masterClassMeetingId" value="<?= htmlspecialchars($masterClassConfig['meeting_id'] ?? '') ?>">
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label">Contraseña de reunión</label>
+                                                    <input type="text" class="form-control" name="masterClassMeetingPassword" value="<?= htmlspecialchars($masterClassConfig['meeting_password'] ?? '') ?>">
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
-                                    <div class="row">
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label">Duración</label>
-                                            <input type="text" class="form-control" name="masterClassDuration" value="<?= htmlspecialchars($masterClassConfig['duration'] ?? '') ?>" placeholder="90 minutos">
+                                    <div class="card border mb-3">
+                                        <div class="card-header">
+                                            <i class="fas fa-calendar-alt"></i> Eventos
                                         </div>
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label">Modalidad</label>
-                                            <input type="text" class="form-control" name="masterClassModalidad" value="<?= htmlspecialchars($masterClassConfig['modalidad'] ?? '') ?>" placeholder="Zoom en vivo">
+                                        <div class="card-body">
+                                            <div class="mb-3">
+                                                <label class="form-label">Eventos del calendario</label>
+                                                <div class="alert alert-light border small">
+                                                    Puedes guardar los eventos del calendario por separado. Ya no necesitas completar la Master Class para agregar o editar eventos.
+                                                </div>
+                                                <div id="eventRows"></div>
+                                                <button type="button" class="btn btn-outline-success btn-sm mt-2" onclick="agregarEventoRow()"><i class="fas fa-plus"></i> Agregar evento</button>
+                                                <input type="hidden" id="calendarEventsJson" name="calendarEventsJson" value='<?= htmlspecialchars(json_encode($calendarEventsConfig, JSON_UNESCAPED_UNICODE)) ?>'>
+                                                <div class="d-flex gap-2 flex-wrap mt-3">
+                                                    <button type="submit" class="btn btn-success" onclick="prepararGuardadoMasterClass()"><i class="fas fa-save"></i> Guardar Master Class</button>
+                                                    <button type="submit" class="btn btn-warning" onclick="prepararGuardadoEventos()"><i class="fas fa-calendar-check"></i> Guardar eventos</button>
+                                                </div>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label class="form-label">Link Zoom</label>
-                                        <input type="url" class="form-control" name="masterClassZoomLink" value="<?= htmlspecialchars($masterClassConfig['zoom_link'] ?? '') ?>">
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label">ID de reunión</label>
-                                            <input type="text" class="form-control" name="masterClassMeetingId" value="<?= htmlspecialchars($masterClassConfig['meeting_id'] ?? '') ?>">
-                                        </div>
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label">Contraseña de reunión</label>
-                                            <input type="text" class="form-control" name="masterClassMeetingPassword" value="<?= htmlspecialchars($masterClassConfig['meeting_password'] ?? '') ?>">
-                                        </div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label class="form-label">Eventos del calendario</label>
-                                        <div id="eventRows"></div>
-                                        <button type="button" class="btn btn-outline-success btn-sm mt-2" onclick="agregarEventoRow()"><i class="fas fa-plus"></i> Agregar evento</button>
-                                        <input type="hidden" id="calendarEventsJson" name="calendarEventsJson" value='<?= htmlspecialchars(json_encode($calendarEventsConfig, JSON_UNESCAPED_UNICODE)) ?>'>
                                     </div>
                                     <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Guardar configuración</button>
                                 </form>
@@ -1452,15 +1692,22 @@ if (isset($_GET['generar_aleatorio'])) {
                                         <input type="email" class="form-control" name="correo" value="<?= htmlspecialchars($_POST['correo'] ?? '') ?>" required>
                                     </div>
                                     <div class="mb-3">
+                                        <label class="form-label">Evento ya creado</label>
+                                        <select class="form-select" id="eventoManualSelect">
+                                            <option value="">Capturar manualmente...</option>
+                                            <?php foreach ($eventosCorreoManual as $index => $eventoCorreo): ?>
+                                                <option value="<?= $index ?>"><?= htmlspecialchars(etiquetaTipoEvento($eventoCorreo['tipo']) . ' - ' . $eventoCorreo['titulo'] . ' - ' . $eventoCorreo['fecha'] . ' ' . $eventoCorreo['hora']) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <small class="text-muted">Si eliges uno, se llenan curso, fecha y hora automaticamente.</small>
+                                    </div>
+                                    <div class="mb-3">
                                         <label class="form-label">Curso / Master Class *</label>
                                         <select class="form-select" name="tipo_inscripcion" id="tipoInscripcionSelect" required>
                                             <option value="">Seleccione...</option>
-                                            <option value="Master Class: Introducción a la Transformación Digital" <?= (($_POST['tipo_inscripcion'] ?? '') === 'Master Class: Introducción a la Transformación Digital') ? 'selected' : '' ?>>Master Class</option>
-                                            <option value="La tecnología y mi ser" <?= (($_POST['tipo_inscripcion'] ?? '') === 'La tecnología y mi ser') ? 'selected' : '' ?>>La tecnología y mi ser</option>
-                                            <option value="Tecnología Mobile en la vida cotidiana" <?= (($_POST['tipo_inscripcion'] ?? '') === 'Tecnología Mobile en la vida cotidiana') ? 'selected' : '' ?>>Tecnología Mobile en la vida cotidiana</option>
-                                            <option value="Seguridad digital para personas comunes" <?= (($_POST['tipo_inscripcion'] ?? '') === 'Seguridad digital para personas comunes') ? 'selected' : '' ?>>Seguridad digital para personas comunes</option>
-                                            <option value="Primeros auxilios en TI para Godínez" <?= (($_POST['tipo_inscripcion'] ?? '') === 'Primeros auxilios en TI para Godínez') ? 'selected' : '' ?>>Primeros auxilios en TI para Godínez</option>
-                                            <option value="Ofimática con ayuda de Copilot" <?= (($_POST['tipo_inscripcion'] ?? '') === 'Ofimática con ayuda de Copilot') ? 'selected' : '' ?>>Ofimática con ayuda de Copilot</option>
+                                            <?php foreach ($opcionesInscripcionCorreo as $opcionCorreo): ?>
+                                                <option value="<?= htmlspecialchars($opcionCorreo) ?>" <?= (($_POST['tipo_inscripcion'] ?? '') === $opcionCorreo) ? 'selected' : '' ?>><?= htmlspecialchars($opcionCorreo) ?></option>
+                                            <?php endforeach; ?>
                                         </select>
                                     </div>
                                     <div class="mb-3" id="ofimaticaLevelSection" style="display: none;">
@@ -1522,6 +1769,53 @@ if (isset($_GET['generar_aleatorio'])) {
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        const nivelesPorCursoCodigo = <?= json_encode($nivelesPorCursoMap, JSON_UNESCAPED_UNICODE) ?>;
+        const eventosCorreoManual = <?= json_encode($eventosCorreoManual, JSON_UNESCAPED_UNICODE) ?>;
+        const masterClassCorreoTitulo = <?= json_encode($masterClassConfig['title'] ?? '', JSON_UNESCAPED_UNICODE) ?>;
+
+        function normalizarTextoAdmin(texto) {
+            return (texto || '')
+                .toString()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
+
+        function actualizarNivelesCodigo(selectedNivel = '') {
+            const cursoSelect = document.getElementById('cursoSelect');
+            const nivelSection = document.getElementById('codigoNivelSection');
+            const nivelSelect = document.getElementById('codigoNivelSelect');
+            if (!cursoSelect || !nivelSection || !nivelSelect) return;
+
+            const cursoId = cursoSelect.value;
+            const selectedOption = cursoSelect.options[cursoSelect.selectedIndex];
+            const esPorNivel = selectedOption && selectedOption.dataset.tipo === 'por_nivel';
+
+            nivelSelect.innerHTML = '<option value="">Seleccione nivel...</option>';
+            nivelSelect.required = false;
+
+            if (!cursoId || !esPorNivel) {
+                nivelSection.style.display = 'none';
+                nivelSelect.value = '';
+                return;
+            }
+
+            const niveles = nivelesPorCursoCodigo[cursoId] || [];
+            niveles.forEach((nivel) => {
+                const option = document.createElement('option');
+                option.value = nivel.id;
+                option.textContent = nivel.nombre;
+                if (String(selectedNivel) === String(nivel.id)) {
+                    option.selected = true;
+                }
+                nivelSelect.appendChild(option);
+            });
+
+            nivelSection.style.display = 'block';
+            nivelSelect.required = true;
+        }
+
         function generarCodigoAleatorio() {
             fetch('?generar_aleatorio=1')
                 .then(response => response.json())
@@ -1535,6 +1829,7 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('codigoInput').value = cod.codigo;
             document.getElementById('socioSelect').value = cod.id_socio;
             document.getElementById('cursoSelect').value = cod.id_curso;
+            actualizarNivelesCodigo(cod.id_nivel || '');
             document.getElementById('precioEspecial').value = cod.precio_especial || '';
             document.getElementById('stripeLinkCodigo').value = cod.stripe_link || '';
             document.getElementById('fechaExpiracion').value = cod.fecha_expiracion ? cod.fecha_expiracion.replace(' ', 'T') : '';
@@ -1545,6 +1840,7 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('codigoId').value = '';
             document.getElementById('formCodigo').reset();
             document.getElementById('activoCheck').checked = true;
+            actualizarNivelesCodigo();
         }
 
         function editarSocioCurso(rel) {
@@ -1552,15 +1848,16 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('socioCursoOriginalCursoId').value = rel.id_curso;
             document.getElementById('socioRelSelect').value = rel.id_socio;
             document.getElementById('cursoRelSelect').value = rel.id_curso;
-            document.getElementById('precioRel').value = rel.precio !== null ? rel.precio : '';
-            document.getElementById('stripeLinkRel').value = rel.stripe_link || '';
             document.getElementById('socioRelSelect').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
         function limpiarFormularioSocioCurso() {
-            document.getElementById('socioCursoOriginalSocioId').value = '';
-            document.getElementById('socioCursoOriginalCursoId').value = '';
-            document.getElementById('formSocioCurso').reset();
+            const socioId = document.getElementById('socioCursoOriginalSocioId');
+            const cursoId = document.getElementById('socioCursoOriginalCursoId');
+            const form = document.getElementById('formSocioCurso');
+            if (socioId) socioId.value = '';
+            if (cursoId) cursoId.value = '';
+            if (form) form.reset();
         }
 
         function editarSocio(socio) {
@@ -1730,16 +2027,55 @@ if (isset($_GET['generar_aleatorio'])) {
             }
         });
 
+        let modoGuardadoConfig = 'masterclass';
+
+        function prepararGuardadoMasterClass() {
+            modoGuardadoConfig = 'masterclass';
+            const actionInput = document.getElementById('configActionInput');
+            if (actionInput) actionInput.value = 'guardar_masterclass';
+        }
+
+        function prepararGuardadoEventos() {
+            modoGuardadoConfig = 'eventos';
+            const actionInput = document.getElementById('configActionInput');
+            if (actionInput) actionInput.value = 'guardar_eventos';
+        }
+
+        function usarMasterClassEnEvento(button) {
+            const row = button.closest('.event-row');
+            if (!row) return;
+
+            const title = document.querySelector('input[name="masterClassTitle"]');
+            const date = document.querySelector('input[name="masterClassDate"]');
+            const time = document.querySelector('input[name="masterClassTime"]');
+            const modalidad = document.querySelector('input[name="masterClassModalidad"]');
+
+            const tipo = row.querySelector('.event-tipo');
+            const fecha = row.querySelector('.event-fecha');
+            const hora = row.querySelector('.event-hora');
+            const titulo = row.querySelector('.event-titulo');
+            const modalidadInput = row.querySelector('.event-modalidad');
+
+            if (tipo) tipo.value = 'masterclass';
+            if (fecha && date) fecha.value = date.value;
+            if (hora && time) hora.value = time.value;
+            if (titulo && title) titulo.value = title.value;
+            if (modalidadInput && modalidad) modalidadInput.value = modalidad.value;
+
+            actualizarEventosJson();
+        }
+
         function actualizarEventosJson() {
             const rows = document.querySelectorAll('.event-row');
             const eventos = [];
             rows.forEach(row => {
+                const tipo = row.querySelector('.event-tipo') ? row.querySelector('.event-tipo').value.trim() : 'otro';
                 const fecha = row.querySelector('.event-fecha').value.trim();
                 const hora = row.querySelector('.event-hora').value.trim();
                 const titulo = row.querySelector('.event-titulo').value.trim();
                 const modalidad = row.querySelector('.event-modalidad').value.trim();
                 if (fecha && hora && titulo) {
-                    eventos.push({ fecha, hora, titulo, modalidad });
+                    eventos.push({ tipo, fecha, hora, titulo, modalidad });
                 }
             });
             document.getElementById('calendarEventsJson').value = JSON.stringify(eventos);
@@ -1759,18 +2095,29 @@ if (isset($_GET['generar_aleatorio'])) {
             row.className = 'event-row border rounded p-3 mb-3';
             row.innerHTML = `
                 <div class="row g-2 align-items-end">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
+                        <label class="form-label">Tipo</label>
+                        <select class="form-select event-tipo">
+                            <option value="masterclass" ${data.tipo === 'masterclass' ? 'selected' : ''}>Master Class</option>
+                            <option value="curso" ${data.tipo === 'curso' ? 'selected' : ''}>Curso</option>
+                            <option value="taller" ${data.tipo === 'taller' ? 'selected' : ''}>Taller</option>
+                            <option value="webinar" ${data.tipo === 'webinar' ? 'selected' : ''}>Webinar</option>
+                            <option value="evento" ${!data.tipo || data.tipo === 'evento' ? 'selected' : ''}>Evento</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
                         <label class="form-label">Fecha</label>
                         <input type="date" class="form-control event-fecha" value="${data.fecha || ''}" required>
                         <div class="invalid-feedback">Selecciona una fecha válida.</div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label class="form-label">Hora</label>
                         <input type="time" class="form-control event-hora" value="${data.hora || ''}" required>
                         <div class="invalid-feedback">Selecciona una hora válida.</div>
                     </div>
-                    <div class="col-md-4 d-flex align-items-end">
-                        <button type="button" class="btn btn-danger w-100" onclick="eliminarEventoRow(this)">Eliminar</button>
+                    <div class="col-md-3 d-flex align-items-end gap-2">
+                        <button type="button" class="btn btn-outline-primary flex-fill" onclick="usarMasterClassEnEvento(this)">Usar Master</button>
+                        <button type="button" class="btn btn-danger flex-fill" onclick="eliminarEventoRow(this)">Eliminar</button>
                     </div>
                     <div class="col-md-12 mt-2">
                         <label class="form-label">Título</label>
@@ -1783,10 +2130,11 @@ if (isset($_GET['generar_aleatorio'])) {
                     </div>
                 </div>
             `;
-            row.querySelectorAll('input').forEach(input => {
+            row.querySelectorAll('input, select').forEach(input => {
                 input.addEventListener('input', actualizarEventosJson);
+                input.addEventListener('change', actualizarEventosJson);
                 input.addEventListener('input', () => {
-                    if (input.checkValidity()) {
+                    if (typeof input.checkValidity === 'function' && input.checkValidity()) {
                         input.classList.remove('is-invalid');
                     }
                 });
@@ -1823,6 +2171,7 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('eventRows').innerHTML = '';
             eventos.forEach(evento => {
                 const eventoData = {
+                    tipo: evento.tipo || '',
                     fecha: toIsoDate(evento.fecha),
                     hora: evento.hora || '',
                     titulo: evento.titulo || '',
@@ -1850,8 +2199,22 @@ if (isset($_GET['generar_aleatorio'])) {
         }
 
         function validarFormConfiguracion(event) {
-            const form = document.getElementById('formConfiguracion');
-            if (!form.checkValidity() || !validarEventos()) {
+            const form = document.getElementById('formMasterClass');
+            if (!form) {
+                return true;
+            }
+
+            if (modoGuardadoConfig === 'eventos') {
+                if (!validarEventos()) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return false;
+                }
+                actualizarEventosJson();
+                return true;
+            }
+
+            if (!form.checkValidity()) {
                 event.preventDefault();
                 event.stopPropagation();
                 form.classList.add('was-validated');
@@ -1864,6 +2227,50 @@ if (isset($_GET['generar_aleatorio'])) {
         function agregarEventoRow() {
             crearEventoRow();
             actualizarEventosJson();
+        }
+
+        function esOfimaticaAdmin(valor) {
+            const texto = normalizarTextoAdmin(valor);
+            return texto.includes('ofimatica') && texto.includes('copilot');
+        }
+
+        function esMasterClassAdmin(valor) {
+            const texto = normalizarTextoAdmin(valor);
+            return texto.includes('master class') || texto === normalizarTextoAdmin(masterClassCorreoTitulo);
+        }
+
+        function aplicarEventoManualSeleccionado() {
+            const eventoSelect = document.getElementById('eventoManualSelect');
+            if (!eventoSelect || eventoSelect.value === '') return;
+
+            const evento = eventosCorreoManual[Number(eventoSelect.value)];
+            if (!evento) return;
+
+            const tipoSelect = document.getElementById('tipoInscripcionSelect');
+            if (tipoSelect) {
+                const existeOpcion = Array.from(tipoSelect.options).some((option) => option.value === evento.titulo);
+                if (!existeOpcion) {
+                    const option = document.createElement('option');
+                    option.value = evento.titulo;
+                    option.textContent = evento.titulo;
+                    tipoSelect.appendChild(option);
+                }
+                tipoSelect.value = evento.titulo;
+            }
+
+            const fechaInput = document.querySelector('input[name="fecha_curso"]');
+            const horaInput = document.querySelector('input[name="hora_curso"]');
+            const linkZoomInput = document.querySelector('input[name="link_zoom"]');
+            const meetingIdInput = document.querySelector('input[name="meeting_id"]');
+            const meetingPasswordInput = document.querySelector('input[name="meeting_password"]');
+
+            if (fechaInput && evento.fecha) fechaInput.value = evento.fecha;
+            if (horaInput && evento.hora) horaInput.value = evento.hora;
+            if (linkZoomInput && evento.link_zoom) linkZoomInput.value = evento.link_zoom;
+            if (meetingIdInput && evento.meeting_id) meetingIdInput.value = evento.meeting_id;
+            if (meetingPasswordInput && evento.meeting_password) meetingPasswordInput.value = evento.meeting_password;
+
+            toggleEmailFields();
         }
 
         function toggleEmailFields() {
@@ -1884,18 +2291,52 @@ if (isset($_GET['generar_aleatorio'])) {
             }
         }
 
+        function toggleEmailFields() {
+            const tipo = document.getElementById('tipoInscripcionSelect').value;
+            const ofimaticaSection = document.getElementById('ofimaticaLevelSection');
+            const durationSection = document.getElementById('courseDurationFields');
+            if (esOfimaticaAdmin(tipo)) {
+                ofimaticaSection.style.display = 'block';
+                durationSection.style.display = 'block';
+            } else {
+                ofimaticaSection.style.display = 'none';
+                document.getElementById('nivelOfimaticaSelect').value = '';
+                if (esMasterClassAdmin(tipo)) {
+                    durationSection.style.display = 'none';
+                } else {
+                    durationSection.style.display = 'block';
+                }
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             if (document.getElementById('eventRows')) {
                 cargarEventoRows();
             }
-            const formConfig = document.getElementById('formConfiguracion');
+            const formConfig = document.getElementById('formMasterClass');
             if (formConfig) {
                 formConfig.addEventListener('submit', validarFormConfiguracion);
+            }
+            if (formConfig) {
+                formConfig.querySelectorAll('button.btn-success[type="submit"]').forEach(button => {
+                    if (button.textContent.includes('configur')) {
+                        button.style.display = 'none';
+                    }
+                });
             }
             const tipoSelect = document.getElementById('tipoInscripcionSelect');
             if (tipoSelect) {
                 tipoSelect.addEventListener('change', toggleEmailFields);
                 toggleEmailFields();
+            }
+            const eventoManualSelect = document.getElementById('eventoManualSelect');
+            if (eventoManualSelect) {
+                eventoManualSelect.addEventListener('change', aplicarEventoManualSeleccionado);
+            }
+            const cursoCodigoSelect = document.getElementById('cursoSelect');
+            if (cursoCodigoSelect) {
+                cursoCodigoSelect.addEventListener('change', () => actualizarNivelesCodigo());
+                actualizarNivelesCodigo();
             }
             
             // Event listeners para precios por nivel
