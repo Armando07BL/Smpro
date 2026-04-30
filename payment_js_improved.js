@@ -15,21 +15,39 @@ function formatearMoneda(valor) {
     return `$${numero.toLocaleString("es-MX", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} MXN`;
 }
 
+// FIX: Parse YYYY-MM-DD dates by splitting manually to avoid UTC midnight → local timezone shift.
+// Previously, new Date("2026-04-29") was treated as UTC 00:00, which in Mexico City (UTC-6)
+// became April 28 at 18:00 — causing the date to display one day early.
 function normalizarFecha(fecha) {
     if (!fecha) {
         return "";
     }
 
-    const timestamp = Date.parse(fecha);
-    if (Number.isNaN(timestamp)) {
-        return fecha;
+    // If the value is already in YYYY-MM-DD format, parse parts directly to avoid UTC offset.
+    const isoMatch = fecha.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoMatch) {
+        const year  = parseInt(isoMatch[1], 10);
+        const month = parseInt(isoMatch[2], 10) - 1; // months are 0-indexed
+        const day   = parseInt(isoMatch[3], 10);
+        const date  = new Date(year, month, day); // local time, no UTC shift
+        return date.toLocaleDateString("es-MX", {
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        });
     }
 
-    return new Date(timestamp).toLocaleDateString("es-MX", {
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-    });
+    // Fallback for other formats (e.g. already a readable string like "29 de Abril 2026")
+    const timestamp = Date.parse(fecha);
+    if (!isNaN(timestamp)) {
+        return new Date(timestamp).toLocaleDateString("es-MX", {
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        });
+    }
+
+    return fecha;
 }
 
 function obtenerCursoPorNombre(nombre) {
@@ -506,7 +524,7 @@ function cerrarModalPago() {
 
 function seleccionarPago(elemento, metodo) {
     document.querySelectorAll(".payment-option").forEach((option) => option.classList.remove("selected"));
-    elemento.classList.add("selected");
+    elemento.classList.add("active");
     metodoPagoSeleccionado = metodo;
 }
 
