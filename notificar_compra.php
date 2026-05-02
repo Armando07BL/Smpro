@@ -5,6 +5,8 @@ use PHPMailer\PHPMailer\Exception;
 date_default_timezone_set('America/Mexico_City');
 header('Content-Type: application/json');
 
+require_once __DIR__ . '/admin/config.php';
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['status' => 'error', 'message' => 'Método no permitido']);
     exit;
@@ -13,6 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $nombre         = trim($_POST['nombre']         ?? '');
 $correo         = trim($_POST['correo']         ?? '');
 $curso          = trim($_POST['curso']          ?? '');
+$courseId       = (int) ($_POST['course_id']    ?? 0);
+$levelId        = !empty($_POST['level_id']) ? (int) $_POST['level_id'] : null;
 $precio         = trim($_POST['precio']         ?? '');
 $socioComercial = trim($_POST['socioComercial'] ?? 'Ninguno');
 $metodoPago     = trim($_POST['metodoPago']     ?? '');
@@ -30,6 +34,31 @@ if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
 // ============================================
 // CONFIGURACIÓN
 // ============================================
+$pdo = getDB();
+if (!$courseId) {
+    $baseCourseName = trim(preg_replace('/\s*-\s*[^-]+$/', '', $curso));
+    $stmtCourse = $pdo->prepare("SELECT id FROM cursos WHERE nombre = ? LIMIT 1");
+    $stmtCourse->execute([$baseCourseName]);
+    $courseId = (int) $stmtCourse->fetchColumn();
+}
+
+if ($courseId) {
+    try {
+        registerCourseLead($pdo, [
+            'course_id' => $courseId,
+            'level_id' => $levelId,
+            'nombre' => $nombre,
+            'correo' => $correo,
+            'socio_comercial' => $socioComercial,
+            'payment_method' => $metodoPago,
+            'monto' => $precio,
+            'registration_source' => 'web_checkout',
+        ]);
+    } catch (Throwable $e) {
+        error_log('No se pudo guardar el registro del curso: ' . $e->getMessage());
+    }
+}
+
 $emailAdmin = 'contacto@smpro.mx';
 $fecha      = date('d/m/Y H:i:s');
 

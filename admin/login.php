@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($user && password_verify($password, $user['password_hash'])) {
             $_SESSION['admin_id'] = $user['id'];
             $_SESSION['admin_nombre'] = $user['nombre'] ?? $user['usuario'];
+            $pdo->prepare("UPDATE usuarios_admin SET last_login_at = NOW() WHERE id = ?")->execute([$user['id']]);
             header('Location: index.php');
             exit;
         } else {

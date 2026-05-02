@@ -35,7 +35,7 @@ try {
     $cursosPorNivel = $stmtPorNivel->fetchAll(PDO::FETCH_ASSOC);
 
     $stmtPreciosNivel = $pdo->query("
-        SELECT cn.id_curso, n.nombre AS nivel, cn.precio, cn.stripe_link
+        SELECT cn.id_curso, cn.id_nivel, n.nombre AS nivel, cn.precio, cn.stripe_link
         FROM curso_nivel cn
         JOIN niveles n ON cn.id_nivel = n.id
         ORDER BY cn.id_curso, n.orden
@@ -62,6 +62,7 @@ try {
     $nivelesPorCurso = [];
     foreach ($preciosPorNivel as $registro) {
         $nivelesPorCurso[$registro['id_curso']][] = [
+            'id_nivel' => (int) $registro['id_nivel'],
             'nivel' => $registro['nivel'],
             'precio' => $registro['precio'],
             'stripe_link' => $registro['stripe_link']

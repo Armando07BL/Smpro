@@ -1,6 +1,7 @@
 let cursoActual = "";
 let precioActual = 0;
 let metodoPagoSeleccionado = "";
+let cursoActualMeta = null;
 let usandoCodigoValido = false;
 let datosCodigoValidado = null;
 let siteConfig = null;
@@ -245,7 +246,7 @@ function renderizarCursosEnDOM() {
                     const option = document.createElement("div");
                     option.className = "nivel-option";
                     option.innerHTML = `<strong>${nivel.nivel}</strong>`;
-                    option.addEventListener("click", () => seleccionarNivel(option, nivel.nivel, curso.nombre, nivel.precio, nivel.stripe_link));
+                    option.addEventListener("click", () => seleccionarNivel(option, nivel, curso));
                     selector.appendChild(option);
                 });
             } else {
@@ -353,7 +354,11 @@ function enviarMasterClass(event) {
         });
 }
 
-function seleccionarNivel(elemento, nivel, cursoNombre, precio, stripeLink) {
+function seleccionarNivel(elemento, nivelData, cursoData) {
+    const nivel = nivelData.nivel;
+    const cursoNombre = cursoData.nombre;
+    const precio = nivelData.precio;
+    const stripeLink = nivelData.stripe_link;
     const selector = elemento.closest(".nivel-selector");
     if (selector) {
         selector.querySelectorAll(".nivel-option").forEach((option) => option.classList.remove("active"));
@@ -370,6 +375,7 @@ function seleccionarNivel(elemento, nivel, cursoNombre, precio, stripeLink) {
             ...cursoBase,
             nombre: cursoNombre,
             nivelSeleccionado: nivel,
+            level_id: Number(nivelData.id_nivel || 0),
             precio: Number(precio),
             stripe_link: stripeLink
         });
@@ -497,6 +503,11 @@ function abrirModalPago(curso, datoCurso = null) {
     datosCodigoValidado = null;
 
     const resolvedCurso = datoCurso || obtenerCursoPorNombre(curso);
+    cursoActualMeta = resolvedCurso ? {
+        courseId: Number(resolvedCurso.id || 0),
+        levelId: resolvedCurso.level_id ? Number(resolvedCurso.level_id) : null,
+        levelName: resolvedCurso.nivelSeleccionado || null
+    } : null;
     const modal = document.getElementById("modalPago");
     const cursoSeleccionado = document.getElementById("cursoSeleccionado");
     const btnConfirmar = document.getElementById("btnConfirmarPago");
@@ -609,6 +620,8 @@ function procesarPago(event) {
     const nivelSeleccionado = datoCurso && cursoActual.startsWith(`${datoCurso.nombre} - `)
         ? cursoActual.slice(datoCurso.nombre.length + 3)
         : (datoCurso && datoCurso.nivelSeleccionado ? datoCurso.nivelSeleccionado : null);
+    const courseId = cursoActualMeta && cursoActualMeta.courseId ? cursoActualMeta.courseId : Number(datoCurso && datoCurso.id ? datoCurso.id : 0);
+    const levelId = cursoActualMeta && cursoActualMeta.levelId ? cursoActualMeta.levelId : null;
 
     let stripeLink = null;
     if (usandoCodigoValido && datosCodigoValidado && datosCodigoValidado.stripe_link) {
@@ -647,6 +660,13 @@ function procesarPago(event) {
     formData.append("nombre", nombre);
     formData.append("correo", email);
     formData.append("curso", cursoActual);
+    formData.append("course_id", courseId);
+    if (levelId) {
+        formData.append("level_id", levelId);
+    }
+    if (nivelSeleccionado) {
+        formData.append("nivel", nivelSeleccionado);
+    }
     formData.append("precio", precioActual);
     formData.append("socioComercial", socioFinal);
     formData.append("metodoPago", metodoPagoSeleccionado);

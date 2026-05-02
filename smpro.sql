@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1:3306
--- Tiempo de generación: 27-04-2026 a las 19:41:22
+-- Tiempo de generación: 02-05-2026 a las 14:33:53
 -- Versión del servidor: 11.8.6-MariaDB-log
 -- Versión de PHP: 7.2.34
 
@@ -24,6 +24,32 @@ SET time_zone = "+00:00";
 -- --------------------------------------------------------
 
 --
+-- Estructura de tabla para la tabla `admin_roles`
+--
+
+CREATE TABLE `admin_roles` (
+  `id` int(11) NOT NULL,
+  `code` varchar(50) NOT NULL,
+  `nombre` varchar(100) NOT NULL,
+  `descripcion` varchar(255) DEFAULT NULL,
+  `can_manage_admins` tinyint(1) NOT NULL DEFAULT 0,
+  `can_manage_settings` tinyint(1) NOT NULL DEFAULT 0,
+  `can_delete_records` tinyint(1) NOT NULL DEFAULT 0,
+  `can_manage_reports` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `admin_roles`
+--
+
+INSERT INTO `admin_roles` (`id`, `code`, `nombre`, `descripcion`, `can_manage_admins`, `can_manage_settings`, `can_delete_records`, `can_manage_reports`, `created_at`) VALUES
+(1, 'principal', 'Administrador principal', 'Acceso total al sistema.', 1, 1, 1, 1, '2026-05-02 14:02:20'),
+(2, 'secundario', 'Administrador secundario', 'Operación con restricciones.', 0, 0, 0, 1, '2026-05-02 14:02:20');
+
+-- --------------------------------------------------------
+
+--
 -- Estructura de tabla para la tabla `codigos`
 --
 
@@ -38,6 +64,40 @@ CREATE TABLE `codigos` (
   `activo` tinyint(1) DEFAULT 1,
   `fecha_creacion` timestamp NULL DEFAULT current_timestamp(),
   `stripe_link` varchar(500) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `course_registrations`
+--
+
+CREATE TABLE `course_registrations` (
+  `id` int(11) NOT NULL,
+  `course_id` int(11) NOT NULL,
+  `level_id` int(11) DEFAULT NULL,
+  `event_id` int(11) DEFAULT NULL,
+  `nombre` varchar(150) NOT NULL,
+  `correo` varchar(190) NOT NULL,
+  `telefono` varchar(50) DEFAULT NULL,
+  `socio_comercial` varchar(150) DEFAULT NULL,
+  `payment_method` varchar(50) DEFAULT NULL,
+  `monto` decimal(10,2) DEFAULT NULL,
+  `payment_confirmed` tinyint(1) NOT NULL DEFAULT 0,
+  `payment_confirmed_at` datetime DEFAULT NULL,
+  `attended` tinyint(1) NOT NULL DEFAULT 0,
+  `attendance_marked_at` datetime DEFAULT NULL,
+  `status` varchar(30) NOT NULL DEFAULT 'pending',
+  `registration_source` varchar(50) NOT NULL DEFAULT 'web_checkout',
+  `confirmation_sent_at` datetime DEFAULT NULL,
+  `confirmation_sent_by` int(11) DEFAULT NULL,
+  `certificate_file` varchar(500) DEFAULT NULL,
+  `certificate_uploaded_at` datetime DEFAULT NULL,
+  `certificate_sent_at` datetime DEFAULT NULL,
+  `certificate_sent_by` int(11) DEFAULT NULL,
+  `admin_notes` text DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
@@ -94,6 +154,81 @@ INSERT INTO `curso_nivel` (`id_curso`, `id_nivel`, `precio`, `stripe_link`) VALU
 -- --------------------------------------------------------
 
 --
+-- Estructura de tabla para la tabla `event_reminder_logs`
+--
+
+CREATE TABLE `event_reminder_logs` (
+  `id` int(11) NOT NULL,
+  `registration_type` varchar(30) NOT NULL,
+  `registration_id` int(11) NOT NULL,
+  `reminder_type` varchar(30) NOT NULL,
+  `event_id` int(11) NOT NULL,
+  `sent_at` timestamp NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `masterclass_history`
+--
+
+CREATE TABLE `masterclass_history` (
+  `id` int(11) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `description` text DEFAULT NULL,
+  `event_date` date DEFAULT NULL,
+  `event_time` time DEFAULT NULL,
+  `duration` varchar(100) DEFAULT NULL,
+  `modalidad` varchar(150) DEFAULT NULL,
+  `zoom_link` varchar(500) DEFAULT NULL,
+  `meeting_id` varchar(100) DEFAULT NULL,
+  `meeting_password` varchar(100) DEFAULT NULL,
+  `created_by` int(11) DEFAULT NULL,
+  `is_current` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `masterclass_history`
+--
+
+INSERT INTO `masterclass_history` (`id`, `title`, `description`, `event_date`, `event_time`, `duration`, `modalidad`, `zoom_link`, `meeting_id`, `meeting_password`, `created_by`, `is_current`, `created_at`) VALUES
+(2, 'Master Class: Primeros auxilios en TI -ver 4', 'Descubre las herramientas esenciales para tu evolución digital. Una sesión especial completamente gratuita.', '2026-04-29', '19:00:00', '90 minutos', 'Zoom en vivo', 'https://us06web.zoom.us/j/85484884997?pwd=xn3oaycqnuONfpArU3mBRC1aHALzYy.1', '854 8488 4997', '302648', 1, 1, '2026-05-02 14:06:40');
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `masterclass_registrations`
+--
+
+CREATE TABLE `masterclass_registrations` (
+  `id` int(11) NOT NULL,
+  `masterclass_history_id` int(11) NOT NULL,
+  `nombre` varchar(150) NOT NULL,
+  `correo` varchar(190) NOT NULL,
+  `telefono` varchar(50) NOT NULL,
+  `motivo` text DEFAULT NULL,
+  `attended` tinyint(1) NOT NULL DEFAULT 0,
+  `attendance_marked_at` datetime DEFAULT NULL,
+  `certificate_file` varchar(500) DEFAULT NULL,
+  `certificate_uploaded_at` datetime DEFAULT NULL,
+  `certificate_sent_at` datetime DEFAULT NULL,
+  `certificate_sent_by` int(11) DEFAULT NULL,
+  `admin_notes` text DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `masterclass_registrations`
+--
+
+INSERT INTO `masterclass_registrations` (`id`, `masterclass_history_id`, `nombre`, `correo`, `telefono`, `motivo`, `attended`, `attendance_marked_at`, `certificate_file`, `certificate_uploaded_at`, `certificate_sent_at`, `certificate_sent_by`, `admin_notes`, `created_at`, `updated_at`) VALUES
+(2, 2, 'DOLORES HERNÁNDEZ ESCALERA', 'lolisbere@gmail.com', '5513075398', 'Quiero aprender', 0, NULL, NULL, NULL, NULL, NULL, NULL, '2026-05-02 14:09:52', '2026-05-02 14:09:52');
+
+-- --------------------------------------------------------
+
+--
 -- Estructura de tabla para la tabla `niveles`
 --
 
@@ -123,9 +258,19 @@ CREATE TABLE `site_events` (
   `id` int(10) UNSIGNED NOT NULL,
   `event_type` varchar(50) NOT NULL DEFAULT 'evento',
   `title` varchar(255) NOT NULL,
+  `course_id` int(11) DEFAULT NULL,
+  `level_id` int(11) DEFAULT NULL,
   `event_date` date NOT NULL,
   `event_time` time NOT NULL,
   `modalidad` varchar(150) DEFAULT NULL,
+  `zoom_link` varchar(500) DEFAULT NULL,
+  `meeting_id` varchar(100) DEFAULT NULL,
+  `meeting_password` varchar(100) DEFAULT NULL,
+  `total_duration_hours` decimal(10,2) DEFAULT NULL,
+  `section_count` int(11) DEFAULT NULL,
+  `hours_per_section` decimal(10,2) DEFAULT NULL,
+  `schedule_distribution` text DEFAULT NULL,
+  `internal_notes` text DEFAULT NULL,
   `sort_order` int(11) NOT NULL DEFAULT 0,
   `active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
@@ -136,8 +281,8 @@ CREATE TABLE `site_events` (
 -- Volcado de datos para la tabla `site_events`
 --
 
-INSERT INTO `site_events` (`id`, `event_type`, `title`, `event_date`, `event_time`, `modalidad`, `sort_order`, `active`, `created_at`, `updated_at`) VALUES
-(7, 'masterclass', 'Master Class: Primeros auxilios en TI -ver 3', '2026-04-29', '19:00:00', 'Zoom en vivo', 1, 1, '2026-04-27 19:21:54', '2026-04-27 19:21:54');
+INSERT INTO `site_events` (`id`, `event_type`, `title`, `course_id`, `level_id`, `event_date`, `event_time`, `modalidad`, `zoom_link`, `meeting_id`, `meeting_password`, `total_duration_hours`, `section_count`, `hours_per_section`, `schedule_distribution`, `internal_notes`, `sort_order`, `active`, `created_at`, `updated_at`) VALUES
+(8, 'masterclass', 'Master Class: Primeros auxilios en TI -ver 4', NULL, NULL, '2026-05-27', '19:00:00', 'Zoom en vivo', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 1, '2026-05-02 14:06:31', '2026-05-02 14:06:31');
 
 -- --------------------------------------------------------
 
@@ -164,7 +309,7 @@ CREATE TABLE `site_masterclass` (
 --
 
 INSERT INTO `site_masterclass` (`id`, `title`, `description`, `event_date`, `event_time`, `duration`, `modalidad`, `zoom_link`, `meeting_id`, `meeting_password`, `updated_at`) VALUES
-(1, 'Master Class: Primeros auxilios en TI -ver 3', 'Descubre las herramientas esenciales para tu evolución digital. Una sesión especial completamente gratuita.', '2026-04-29', '19:00:00', '90 minutos', 'Zoom en vivo', 'https://us06web.zoom.us/j/85484884997?pwd=xn3oaycqnuONfpArU3mBRC1aHALzYy.1', '854 8488 4997', '302648', '2026-04-25 16:00:21');
+(1, 'Master Class: Primeros auxilios en TI -ver 4', 'Descubre las herramientas esenciales para tu evolución digital. Una sesión especial completamente gratuita.', '2026-04-29', '19:00:00', '90 minutos', 'Zoom en vivo', 'https://us06web.zoom.us/j/85484884997?pwd=xn3oaycqnuONfpArU3mBRC1aHALzYy.1', '854 8488 4997', '302648', '2026-05-02 14:06:40');
 
 -- --------------------------------------------------------
 
@@ -251,19 +396,34 @@ CREATE TABLE `usuarios_admin` (
   `usuario` varchar(50) NOT NULL,
   `password_hash` varchar(255) NOT NULL,
   `nombre` varchar(100) DEFAULT NULL,
-  `activo` tinyint(1) DEFAULT 1
+  `role_id` int(11) DEFAULT NULL,
+  `activo` tinyint(1) DEFAULT 1,
+  `can_manage_admins` tinyint(1) NOT NULL DEFAULT 0,
+  `can_manage_settings` tinyint(1) NOT NULL DEFAULT 0,
+  `can_delete_records` tinyint(1) NOT NULL DEFAULT 0,
+  `can_manage_reports` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `last_login_at` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Volcado de datos para la tabla `usuarios_admin`
 --
 
-INSERT INTO `usuarios_admin` (`id`, `usuario`, `password_hash`, `nombre`, `activo`) VALUES
-(1, 'Alukard', '$2y$10$C9NekXZa8/s2j0kSb0U6T.ND6vFwhNNnSNUtCPgmeN0lOy/aeSmFi', 'Armando', 1);
+INSERT INTO `usuarios_admin` (`id`, `usuario`, `password_hash`, `nombre`, `role_id`, `activo`, `can_manage_admins`, `can_manage_settings`, `can_delete_records`, `can_manage_reports`, `created_at`, `updated_at`, `last_login_at`) VALUES
+(1, 'Alukard', '$2y$10$C9NekXZa8/s2j0kSb0U6T.ND6vFwhNNnSNUtCPgmeN0lOy/aeSmFi', 'Armando', 1, 1, 1, 1, 1, 1, '2026-05-02 14:02:20', '2026-05-02 14:02:20', NULL);
 
 --
 -- Índices para tablas volcadas
 --
+
+--
+-- Indices de la tabla `admin_roles`
+--
+ALTER TABLE `admin_roles`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_admin_roles_code` (`code`);
 
 --
 -- Indices de la tabla `codigos`
@@ -274,6 +434,17 @@ ALTER TABLE `codigos`
   ADD KEY `id_socio` (`id_socio`),
   ADD KEY `id_curso` (`id_curso`),
   ADD KEY `id_nivel` (`id_nivel`);
+
+--
+-- Indices de la tabla `course_registrations`
+--
+ALTER TABLE `course_registrations`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_course_reg_course` (`course_id`),
+  ADD KEY `idx_course_reg_level` (`level_id`),
+  ADD KEY `idx_course_reg_event` (`event_id`),
+  ADD KEY `idx_course_reg_confirmation_sent_by` (`confirmation_sent_by`),
+  ADD KEY `idx_course_reg_certificate_sent_by` (`certificate_sent_by`);
 
 --
 -- Indices de la tabla `cursos`
@@ -291,6 +462,31 @@ ALTER TABLE `curso_nivel`
   ADD KEY `id_nivel` (`id_nivel`);
 
 --
+-- Indices de la tabla `event_reminder_logs`
+--
+ALTER TABLE `event_reminder_logs`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_reminder_once` (`registration_type`,`registration_id`,`reminder_type`,`event_id`),
+  ADD KEY `idx_event_reminder_event` (`event_id`);
+
+--
+-- Indices de la tabla `masterclass_history`
+--
+ALTER TABLE `masterclass_history`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_masterclass_current` (`is_current`),
+  ADD KEY `idx_masterclass_created_by` (`created_by`);
+
+--
+-- Indices de la tabla `masterclass_registrations`
+--
+ALTER TABLE `masterclass_registrations`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_master_reg_history` (`masterclass_history_id`),
+  ADD KEY `idx_master_reg_attended` (`attended`),
+  ADD KEY `idx_master_reg_certificate_sent_by` (`certificate_sent_by`);
+
+--
 -- Indices de la tabla `niveles`
 --
 ALTER TABLE `niveles`
@@ -301,7 +497,9 @@ ALTER TABLE `niveles`
 -- Indices de la tabla `site_events`
 --
 ALTER TABLE `site_events`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_site_events_course` (`course_id`,`level_id`,`event_date`),
+  ADD KEY `idx_site_events_level` (`level_id`);
 
 --
 -- Indices de la tabla `site_masterclass`
@@ -335,11 +533,18 @@ ALTER TABLE `tipos_curso`
 --
 ALTER TABLE `usuarios_admin`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `usuario` (`usuario`);
+  ADD UNIQUE KEY `usuario` (`usuario`),
+  ADD KEY `idx_usuarios_admin_role` (`role_id`);
 
 --
 -- AUTO_INCREMENT de las tablas volcadas
 --
+
+--
+-- AUTO_INCREMENT de la tabla `admin_roles`
+--
+ALTER TABLE `admin_roles`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT de la tabla `codigos`
@@ -348,10 +553,34 @@ ALTER TABLE `codigos`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
+-- AUTO_INCREMENT de la tabla `course_registrations`
+--
+ALTER TABLE `course_registrations`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT de la tabla `cursos`
 --
 ALTER TABLE `cursos`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+
+--
+-- AUTO_INCREMENT de la tabla `event_reminder_logs`
+--
+ALTER TABLE `event_reminder_logs`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT de la tabla `masterclass_history`
+--
+ALTER TABLE `masterclass_history`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+
+--
+-- AUTO_INCREMENT de la tabla `masterclass_registrations`
+--
+ALTER TABLE `masterclass_registrations`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT de la tabla `niveles`
@@ -363,7 +592,7 @@ ALTER TABLE `niveles`
 -- AUTO_INCREMENT de la tabla `site_events`
 --
 ALTER TABLE `site_events`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- AUTO_INCREMENT de la tabla `socios`
@@ -381,7 +610,7 @@ ALTER TABLE `tipos_curso`
 -- AUTO_INCREMENT de la tabla `usuarios_admin`
 --
 ALTER TABLE `usuarios_admin`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- Restricciones para tablas volcadas
@@ -414,6 +643,48 @@ ALTER TABLE `curso_nivel`
 ALTER TABLE `socio_curso`
   ADD CONSTRAINT `sc_ibfk_1` FOREIGN KEY (`id_socio`) REFERENCES `socios` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `sc_ibfk_2` FOREIGN KEY (`id_curso`) REFERENCES `cursos` (`id`) ON DELETE CASCADE;
+
+--
+-- Filtros para la tabla `usuarios_admin`
+--
+ALTER TABLE `usuarios_admin`
+  ADD CONSTRAINT `fk_usuarios_admin_role` FOREIGN KEY (`role_id`) REFERENCES `admin_roles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+--
+-- Filtros para la tabla `masterclass_history`
+--
+ALTER TABLE `masterclass_history`
+  ADD CONSTRAINT `fk_masterclass_history_created_by` FOREIGN KEY (`created_by`) REFERENCES `usuarios_admin` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+--
+-- Filtros para la tabla `masterclass_registrations`
+--
+ALTER TABLE `masterclass_registrations`
+  ADD CONSTRAINT `fk_masterclass_registrations_history` FOREIGN KEY (`masterclass_history_id`) REFERENCES `masterclass_history` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_masterclass_registrations_sent_by` FOREIGN KEY (`certificate_sent_by`) REFERENCES `usuarios_admin` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+--
+-- Filtros para la tabla `site_events`
+--
+ALTER TABLE `site_events`
+  ADD CONSTRAINT `fk_site_events_course` FOREIGN KEY (`course_id`) REFERENCES `cursos` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_site_events_level` FOREIGN KEY (`level_id`) REFERENCES `niveles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+--
+-- Filtros para la tabla `course_registrations`
+--
+ALTER TABLE `course_registrations`
+  ADD CONSTRAINT `fk_course_registrations_course` FOREIGN KEY (`course_id`) REFERENCES `cursos` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_course_registrations_level` FOREIGN KEY (`level_id`) REFERENCES `niveles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_course_registrations_event` FOREIGN KEY (`event_id`) REFERENCES `site_events` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_course_registrations_confirmation_by` FOREIGN KEY (`confirmation_sent_by`) REFERENCES `usuarios_admin` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_course_registrations_certificate_by` FOREIGN KEY (`certificate_sent_by`) REFERENCES `usuarios_admin` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+--
+-- Filtros para la tabla `event_reminder_logs`
+--
+ALTER TABLE `event_reminder_logs`
+  ADD CONSTRAINT `fk_event_reminder_logs_event` FOREIGN KEY (`event_id`) REFERENCES `site_events` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

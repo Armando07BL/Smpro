@@ -26,8 +26,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = $pdo->prepare("INSERT INTO usuarios_admin (usuario, password_hash, nombre, activo) VALUES (?, ?, ?, 1)");
-            $stmt->execute([$usuario, $passwordHash, $nombre]);
+            $roleIds = $pdo->query("SELECT code, id FROM admin_roles")->fetchAll(PDO::FETCH_KEY_PAIR);
+            $principalRoleId = isset($roleIds['principal']) ? (int) $roleIds['principal'] : null;
+            $stmt = $pdo->prepare("
+                INSERT INTO usuarios_admin (
+                    usuario, password_hash, nombre, role_id, activo,
+                    can_manage_admins, can_manage_settings, can_delete_records, can_manage_reports
+                ) VALUES (?, ?, ?, ?, 1, 1, 1, 1, 1)
+            ");
+            $stmt->execute([$usuario, $passwordHash, $nombre, $principalRoleId]);
             $_SESSION['admin_id'] = $pdo->lastInsertId();
             $_SESSION['admin_nombre'] = $nombre;
             header('Location: index.php');

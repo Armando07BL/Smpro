@@ -7,6 +7,12 @@ require_once __DIR__ . '/admin/site_content.php';
 try {
     $pdo = getDB();
     $configPath = __DIR__ . '/site_config.json';
+    syncMasterclassSiteEvent($pdo);
+    try {
+        sendPendingEventReminders($pdo);
+    } catch (Throwable $automationError) {
+        error_log('No se pudieron ejecutar recordatorios automáticos: ' . $automationError->getMessage());
+    }
 
     echo json_encode([
         'success' => true,
@@ -20,4 +26,3 @@ try {
         'error' => $e->getMessage(),
     ], JSON_UNESCAPED_UNICODE);
 }
-

@@ -51,6 +51,32 @@ if (empty($horarioMasterClass)) {
     $horarioMasterClass = $masterClassConfig['time'] ?? '18:00 - 20:00 hrs';
 }
 
+try {
+    registerMasterclassLead($pdo, [
+        'title' => $masterClassTitle,
+        'description' => $masterClassConfig['description'] ?? '',
+        'date' => $masterClassConfig['date'] ?? '',
+        'time' => $masterClassConfig['time'] ?? '',
+        'duration' => $masterClassDuration,
+        'modalidad' => $masterClassModalidad,
+        'zoom_link' => $linkZoom,
+        'meeting_id' => $meetingID,
+        'meeting_password' => $meetingPassword,
+        'nombre' => $nombre,
+        'correo' => $correo,
+        'telefono' => $telefono,
+        'motivo' => $motivo,
+    ]);
+    syncMasterclassSiteEvent($pdo);
+    try {
+        sendPendingEventReminders($pdo);
+    } catch (Throwable $automationError) {
+        error_log('No se pudieron ejecutar recordatorios automáticos: ' . $automationError->getMessage());
+    }
+} catch (Throwable $e) {
+    error_log('No se pudo guardar el registro de masterclass: ' . $e->getMessage());
+}
+
 // ============================================
 // Cargar PHPMailer
 // ============================================
