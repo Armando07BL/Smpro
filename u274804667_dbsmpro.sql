@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1:3306
--- Tiempo de generación: 02-05-2026 a las 14:33:53
+-- Tiempo de generación: 03-05-2026 a las 05:09:45
 -- Versión del servidor: 11.8.6-MariaDB-log
 -- Versión de PHP: 7.2.34
 
@@ -45,7 +45,29 @@ CREATE TABLE `admin_roles` (
 
 INSERT INTO `admin_roles` (`id`, `code`, `nombre`, `descripcion`, `can_manage_admins`, `can_manage_settings`, `can_delete_records`, `can_manage_reports`, `created_at`) VALUES
 (1, 'principal', 'Administrador principal', 'Acceso total al sistema.', 1, 1, 1, 1, '2026-05-02 14:02:20'),
-(2, 'secundario', 'Administrador secundario', 'Operación con restricciones.', 0, 0, 0, 1, '2026-05-02 14:02:20');
+(2, 'secundario', 'Administrador secundario', 'Operacion con restricciones.', 0, 0, 0, 1, '2026-05-02 14:02:20');
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `automation_runs`
+--
+
+CREATE TABLE `automation_runs` (
+  `id` int(11) NOT NULL,
+  `run_source` varchar(30) NOT NULL,
+  `triggered_by_admin_id` int(11) DEFAULT NULL,
+  `confirmations_queued` int(11) NOT NULL DEFAULT 0,
+  `reminders_queued` int(11) NOT NULL DEFAULT 0,
+  `dispatched_processed` int(11) NOT NULL DEFAULT 0,
+  `dispatched_sent` int(11) NOT NULL DEFAULT 0,
+  `dispatched_failed` int(11) NOT NULL DEFAULT 0,
+  `pending_after_run` int(11) NOT NULL DEFAULT 0,
+  `notes` text DEFAULT NULL,
+  `started_at` datetime NOT NULL,
+  `finished_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -76,7 +98,7 @@ CREATE TABLE `course_registrations` (
   `id` int(11) NOT NULL,
   `course_id` int(11) NOT NULL,
   `level_id` int(11) DEFAULT NULL,
-  `event_id` int(11) DEFAULT NULL,
+  `event_id` int(10) UNSIGNED DEFAULT NULL,
   `nombre` varchar(150) NOT NULL,
   `correo` varchar(190) NOT NULL,
   `telefono` varchar(50) DEFAULT NULL,
@@ -154,6 +176,41 @@ INSERT INTO `curso_nivel` (`id_curso`, `id_nivel`, `precio`, `stripe_link`) VALU
 -- --------------------------------------------------------
 
 --
+-- Estructura de tabla para la tabla `email_dispatches`
+--
+
+CREATE TABLE `email_dispatches` (
+  `id` int(11) NOT NULL,
+  `dedupe_key` varchar(190) DEFAULT NULL,
+  `origin` varchar(30) NOT NULL DEFAULT 'automation',
+  `template_code` varchar(60) NOT NULL,
+  `recipient_email` varchar(190) NOT NULL,
+  `recipient_name` varchar(150) DEFAULT NULL,
+  `subject` varchar(255) NOT NULL,
+  `body_html` longtext NOT NULL,
+  `reply_to` varchar(190) DEFAULT NULL,
+  `attachments_json` longtext DEFAULT NULL,
+  `metadata_json` longtext DEFAULT NULL,
+  `related_type` varchar(30) DEFAULT NULL,
+  `related_id` int(11) DEFAULT NULL,
+  `event_id` int(10) UNSIGNED DEFAULT NULL,
+  `created_by_admin_id` int(11) DEFAULT NULL,
+  `status` varchar(20) NOT NULL DEFAULT 'pending',
+  `attempt_count` int(11) NOT NULL DEFAULT 0,
+  `max_attempts` int(11) NOT NULL DEFAULT 3,
+  `next_attempt_at` datetime DEFAULT NULL,
+  `last_attempt_at` datetime DEFAULT NULL,
+  `sent_at` datetime DEFAULT NULL,
+  `last_error` text DEFAULT NULL,
+  `transport_debug` longtext DEFAULT NULL,
+  `runner_source` varchar(30) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Estructura de tabla para la tabla `event_reminder_logs`
 --
 
@@ -162,7 +219,7 @@ CREATE TABLE `event_reminder_logs` (
   `registration_type` varchar(30) NOT NULL,
   `registration_id` int(11) NOT NULL,
   `reminder_type` varchar(30) NOT NULL,
-  `event_id` int(11) NOT NULL,
+  `event_id` int(10) UNSIGNED NOT NULL,
   `sent_at` timestamp NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -193,7 +250,7 @@ CREATE TABLE `masterclass_history` (
 --
 
 INSERT INTO `masterclass_history` (`id`, `title`, `description`, `event_date`, `event_time`, `duration`, `modalidad`, `zoom_link`, `meeting_id`, `meeting_password`, `created_by`, `is_current`, `created_at`) VALUES
-(2, 'Master Class: Primeros auxilios en TI -ver 4', 'Descubre las herramientas esenciales para tu evolución digital. Una sesión especial completamente gratuita.', '2026-04-29', '19:00:00', '90 minutos', 'Zoom en vivo', 'https://us06web.zoom.us/j/85484884997?pwd=xn3oaycqnuONfpArU3mBRC1aHALzYy.1', '854 8488 4997', '302648', 1, 1, '2026-05-02 14:06:40');
+(3, 'Master Class: Primeros auxilios en TI -ver 4', 'Descubre las herramientas esenciales para tu evolución digital. Una sesión especial completamente gratuita.', '2026-05-27', '19:00:00', '90 minutos', 'Zoom en vivo', 'https://us06web.zoom.us/j/85484884997?pwd=xn3oaycqnuONfpArU3mBRC1aHALzYy.1', '854 8488 4997', '302648', 1, 1, '2026-05-02 19:00:49');
 
 -- --------------------------------------------------------
 
@@ -224,7 +281,7 @@ CREATE TABLE `masterclass_registrations` (
 --
 
 INSERT INTO `masterclass_registrations` (`id`, `masterclass_history_id`, `nombre`, `correo`, `telefono`, `motivo`, `attended`, `attendance_marked_at`, `certificate_file`, `certificate_uploaded_at`, `certificate_sent_at`, `certificate_sent_by`, `admin_notes`, `created_at`, `updated_at`) VALUES
-(2, 2, 'DOLORES HERNÁNDEZ ESCALERA', 'lolisbere@gmail.com', '5513075398', 'Quiero aprender', 0, NULL, NULL, NULL, NULL, NULL, NULL, '2026-05-02 14:09:52', '2026-05-02 14:09:52');
+(1, 3, 'DOLORES HERNÁNDEZ ESCALERA', 'lolisbere@gmail.com', '5513075398', 'Quiero aprender', 0, NULL, NULL, NULL, NULL, NULL, NULL, '2026-05-02 19:04:37', '2026-05-02 19:04:37');
 
 -- --------------------------------------------------------
 
@@ -282,7 +339,7 @@ CREATE TABLE `site_events` (
 --
 
 INSERT INTO `site_events` (`id`, `event_type`, `title`, `course_id`, `level_id`, `event_date`, `event_time`, `modalidad`, `zoom_link`, `meeting_id`, `meeting_password`, `total_duration_hours`, `section_count`, `hours_per_section`, `schedule_distribution`, `internal_notes`, `sort_order`, `active`, `created_at`, `updated_at`) VALUES
-(8, 'masterclass', 'Master Class: Primeros auxilios en TI -ver 4', NULL, NULL, '2026-05-27', '19:00:00', 'Zoom en vivo', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 1, '2026-05-02 14:06:31', '2026-05-02 14:06:31');
+(9, 'masterclass', 'Master Class: Primeros auxilios en TI -ver 4', NULL, NULL, '2026-05-27', '19:00:00', 'Zoom en vivo', 'https://us06web.zoom.us/j/85484884997?pwd=xn3oaycqnuONfpArU3mBRC1aHALzYy.1', '854 8488 4997', '302648', NULL, NULL, NULL, NULL, NULL, 0, 1, '2026-05-02 19:00:49', '2026-05-02 19:00:49');
 
 -- --------------------------------------------------------
 
@@ -309,7 +366,7 @@ CREATE TABLE `site_masterclass` (
 --
 
 INSERT INTO `site_masterclass` (`id`, `title`, `description`, `event_date`, `event_time`, `duration`, `modalidad`, `zoom_link`, `meeting_id`, `meeting_password`, `updated_at`) VALUES
-(1, 'Master Class: Primeros auxilios en TI -ver 4', 'Descubre las herramientas esenciales para tu evolución digital. Una sesión especial completamente gratuita.', '2026-04-29', '19:00:00', '90 minutos', 'Zoom en vivo', 'https://us06web.zoom.us/j/85484884997?pwd=xn3oaycqnuONfpArU3mBRC1aHALzYy.1', '854 8488 4997', '302648', '2026-05-02 14:06:40');
+(1, 'Master Class: Primeros auxilios en TI -ver 4', 'Descubre las herramientas esenciales para tu evolución digital. Una sesión especial completamente gratuita.', '2026-05-27', '19:00:00', '90 minutos', 'Zoom en vivo', 'https://us06web.zoom.us/j/85484884997?pwd=xn3oaycqnuONfpArU3mBRC1aHALzYy.1', '854 8488 4997', '302648', '2026-05-02 19:00:48');
 
 -- --------------------------------------------------------
 
@@ -412,7 +469,7 @@ CREATE TABLE `usuarios_admin` (
 --
 
 INSERT INTO `usuarios_admin` (`id`, `usuario`, `password_hash`, `nombre`, `role_id`, `activo`, `can_manage_admins`, `can_manage_settings`, `can_delete_records`, `can_manage_reports`, `created_at`, `updated_at`, `last_login_at`) VALUES
-(1, 'Alukard', '$2y$10$C9NekXZa8/s2j0kSb0U6T.ND6vFwhNNnSNUtCPgmeN0lOy/aeSmFi', 'Armando', 1, 1, 1, 1, 1, 1, '2026-05-02 14:02:20', '2026-05-02 14:02:20', NULL);
+(1, 'Alukard', '$2y$10$C9NekXZa8/s2j0kSb0U6T.ND6vFwhNNnSNUtCPgmeN0lOy/aeSmFi', 'Armando', 1, 1, 1, 1, 1, 1, '2026-05-02 14:02:20', '2026-05-03 01:30:41', '2026-05-03 01:30:41');
 
 --
 -- Índices para tablas volcadas
@@ -424,6 +481,15 @@ INSERT INTO `usuarios_admin` (`id`, `usuario`, `password_hash`, `nombre`, `role_
 ALTER TABLE `admin_roles`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `uq_admin_roles_code` (`code`);
+
+--
+-- Indices de la tabla `automation_runs`
+--
+ALTER TABLE `automation_runs`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_automation_runs_started` (`started_at`),
+  ADD KEY `idx_automation_runs_source` (`run_source`),
+  ADD KEY `idx_automation_runs_admin` (`triggered_by_admin_id`);
 
 --
 -- Indices de la tabla `codigos`
@@ -460,6 +526,17 @@ ALTER TABLE `cursos`
 ALTER TABLE `curso_nivel`
   ADD PRIMARY KEY (`id_curso`,`id_nivel`),
   ADD KEY `id_nivel` (`id_nivel`);
+
+--
+-- Indices de la tabla `email_dispatches`
+--
+ALTER TABLE `email_dispatches`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_email_dispatch_dedupe` (`dedupe_key`),
+  ADD KEY `idx_email_dispatch_status` (`status`,`next_attempt_at`),
+  ADD KEY `idx_email_dispatch_event` (`event_id`),
+  ADD KEY `idx_email_dispatch_related` (`related_type`,`related_id`),
+  ADD KEY `idx_email_dispatch_created_by_admin` (`created_by_admin_id`);
 
 --
 -- Indices de la tabla `event_reminder_logs`
@@ -544,7 +621,13 @@ ALTER TABLE `usuarios_admin`
 -- AUTO_INCREMENT de la tabla `admin_roles`
 --
 ALTER TABLE `admin_roles`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=959;
+
+--
+-- AUTO_INCREMENT de la tabla `automation_runs`
+--
+ALTER TABLE `automation_runs`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT de la tabla `codigos`
@@ -565,6 +648,12 @@ ALTER TABLE `cursos`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
+-- AUTO_INCREMENT de la tabla `email_dispatches`
+--
+ALTER TABLE `email_dispatches`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT de la tabla `event_reminder_logs`
 --
 ALTER TABLE `event_reminder_logs`
@@ -574,13 +663,13 @@ ALTER TABLE `event_reminder_logs`
 -- AUTO_INCREMENT de la tabla `masterclass_history`
 --
 ALTER TABLE `masterclass_history`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT de la tabla `masterclass_registrations`
 --
 ALTER TABLE `masterclass_registrations`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT de la tabla `niveles`
@@ -592,7 +681,7 @@ ALTER TABLE `niveles`
 -- AUTO_INCREMENT de la tabla `site_events`
 --
 ALTER TABLE `site_events`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
 --
 -- AUTO_INCREMENT de la tabla `socios`
@@ -617,12 +706,28 @@ ALTER TABLE `usuarios_admin`
 --
 
 --
+-- Filtros para la tabla `automation_runs`
+--
+ALTER TABLE `automation_runs`
+  ADD CONSTRAINT `fk_automation_runs_admin` FOREIGN KEY (`triggered_by_admin_id`) REFERENCES `usuarios_admin` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+--
 -- Filtros para la tabla `codigos`
 --
 ALTER TABLE `codigos`
   ADD CONSTRAINT `cod_ibfk_1` FOREIGN KEY (`id_socio`) REFERENCES `socios` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `cod_ibfk_2` FOREIGN KEY (`id_curso`) REFERENCES `cursos` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `cod_ibfk_3` FOREIGN KEY (`id_nivel`) REFERENCES `niveles` (`id`) ON DELETE SET NULL;
+
+--
+-- Filtros para la tabla `course_registrations`
+--
+ALTER TABLE `course_registrations`
+  ADD CONSTRAINT `fk_course_registrations_certificate_by` FOREIGN KEY (`certificate_sent_by`) REFERENCES `usuarios_admin` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_course_registrations_confirmation_by` FOREIGN KEY (`confirmation_sent_by`) REFERENCES `usuarios_admin` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_course_registrations_course` FOREIGN KEY (`course_id`) REFERENCES `cursos` (`id`) ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_course_registrations_event` FOREIGN KEY (`event_id`) REFERENCES `site_events` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_course_registrations_level` FOREIGN KEY (`level_id`) REFERENCES `niveles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 --
 -- Filtros para la tabla `cursos`
@@ -638,17 +743,17 @@ ALTER TABLE `curso_nivel`
   ADD CONSTRAINT `cn_ibfk_2` FOREIGN KEY (`id_nivel`) REFERENCES `niveles` (`id`);
 
 --
--- Filtros para la tabla `socio_curso`
+-- Filtros para la tabla `email_dispatches`
 --
-ALTER TABLE `socio_curso`
-  ADD CONSTRAINT `sc_ibfk_1` FOREIGN KEY (`id_socio`) REFERENCES `socios` (`id`) ON DELETE CASCADE,
-  ADD CONSTRAINT `sc_ibfk_2` FOREIGN KEY (`id_curso`) REFERENCES `cursos` (`id`) ON DELETE CASCADE;
+ALTER TABLE `email_dispatches`
+  ADD CONSTRAINT `fk_email_dispatches_created_by_admin` FOREIGN KEY (`created_by_admin_id`) REFERENCES `usuarios_admin` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_email_dispatches_event` FOREIGN KEY (`event_id`) REFERENCES `site_events` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 --
--- Filtros para la tabla `usuarios_admin`
+-- Filtros para la tabla `event_reminder_logs`
 --
-ALTER TABLE `usuarios_admin`
-  ADD CONSTRAINT `fk_usuarios_admin_role` FOREIGN KEY (`role_id`) REFERENCES `admin_roles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE `event_reminder_logs`
+  ADD CONSTRAINT `fk_event_reminder_logs_event` FOREIGN KEY (`event_id`) REFERENCES `site_events` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
 -- Filtros para la tabla `masterclass_history`
@@ -667,24 +772,21 @@ ALTER TABLE `masterclass_registrations`
 -- Filtros para la tabla `site_events`
 --
 ALTER TABLE `site_events`
-  ADD CONSTRAINT `fk_site_events_course` FOREIGN KEY (`course_id`) REFERENCES `cursos` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_site_events_course` FOREIGN KEY (`course_id`) REFERENCES `cursos` (`id`) ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_site_events_level` FOREIGN KEY (`level_id`) REFERENCES `niveles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 --
--- Filtros para la tabla `course_registrations`
+-- Filtros para la tabla `socio_curso`
 --
-ALTER TABLE `course_registrations`
-  ADD CONSTRAINT `fk_course_registrations_course` FOREIGN KEY (`course_id`) REFERENCES `cursos` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-  ADD CONSTRAINT `fk_course_registrations_level` FOREIGN KEY (`level_id`) REFERENCES `niveles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  ADD CONSTRAINT `fk_course_registrations_event` FOREIGN KEY (`event_id`) REFERENCES `site_events` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  ADD CONSTRAINT `fk_course_registrations_confirmation_by` FOREIGN KEY (`confirmation_sent_by`) REFERENCES `usuarios_admin` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  ADD CONSTRAINT `fk_course_registrations_certificate_by` FOREIGN KEY (`certificate_sent_by`) REFERENCES `usuarios_admin` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE `socio_curso`
+  ADD CONSTRAINT `sc_ibfk_1` FOREIGN KEY (`id_socio`) REFERENCES `socios` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `sc_ibfk_2` FOREIGN KEY (`id_curso`) REFERENCES `cursos` (`id`) ON DELETE CASCADE;
 
 --
--- Filtros para la tabla `event_reminder_logs`
+-- Filtros para la tabla `usuarios_admin`
 --
-ALTER TABLE `event_reminder_logs`
-  ADD CONSTRAINT `fk_event_reminder_logs_event` FOREIGN KEY (`event_id`) REFERENCES `site_events` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `usuarios_admin`
+  ADD CONSTRAINT `fk_usuarios_admin_role` FOREIGN KEY (`role_id`) REFERENCES `admin_roles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

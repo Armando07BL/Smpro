@@ -1350,12 +1350,426 @@ if (isset($_GET['generar_aleatorio'])) {
     <link rel="shortcut icon" href="../img/favicon.png" type="image/x-icon">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <style>
-        body { padding-top: 20px; background: #f5f5f5; }
-        .container { max-width: 1400px; }
-        .table-actions i { margin: 0 5px; cursor: pointer; }
-        .nav-tabs .nav-link.active { background-color: #4bc712; color: white; }
-    </style>
+<style>
+    /* ============================================================
+       PANEL DE ADMINISTRACIÓN - ESTILO PROFESIONAL UNIFICADO
+       Coherente con el login (blanco/gris, sombras suaves, 
+       acento verde #4bc712, tipografía cuidada)
+    ============================================================ */
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background: #f1f5f9;
+        color: #0f172a;
+        padding: 24px;
+    }
+
+    /* ---- Contenedor principal ---- */
+    .admin-wrapper {
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+
+    /* ---- Cabecera superior ---- */
+    .top-bar {
+        background: #ffffff;
+        border-radius: 20px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.04);
+        padding: 18px 28px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 28px;
+    }
+
+    .top-bar h1 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #0f172a;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .top-bar h1 i {
+        color: #4bc712;
+    }
+
+    .user-section {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        font-weight: 500;
+        color: #334155;
+    }
+
+    .btn-logout {
+        background: transparent;
+        border: 1.5px solid #dc2626;
+        color: #dc2626;
+        padding: 8px 18px;
+        border-radius: 30px;
+        font-weight: 500;
+        text-decoration: none;
+        transition: all 0.2s;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .btn-logout:hover {
+        background: #fef2f2;
+        border-color: #b91c1c;
+        color: #b91c1c;
+    }
+
+    /* ---- Alertas ---- */
+    .alert {
+        padding: 14px 18px;
+        border-radius: 14px;
+        margin-bottom: 24px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.9rem;
+        border: 1px solid;
+    }
+
+    .alert-success {
+        background: #f0fdf4;
+        color: #166534;
+        border-color: #bbf7d0;
+    }
+
+    .alert-danger {
+        background: #fef2f2;
+        color: #b91c1c;
+        border-color: #fecaca;
+    }
+
+    .alert .close-btn {
+        margin-left: auto;
+        background: none;
+        border: none;
+        font-size: 1.2rem;
+        cursor: pointer;
+        opacity: 0.6;
+    }
+
+    /* ---- Pestañas de navegación ---- */
+    .custom-tabs {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 28px;
+        border-bottom: 2px solid #e2e8f0;
+        padding-bottom: 0;
+        flex-wrap: wrap;
+    }
+
+    .tab-button {
+        background: none;
+        border: none;
+        padding: 12px 24px;
+        font-weight: 500;
+        color: #64748b;
+        border-bottom: 3px solid transparent;
+        cursor: pointer;
+        transition: all 0.2s;
+        font-size: 0.9rem;
+    }
+
+    .tab-button:hover {
+        color: #0f172a;
+        border-bottom-color: #cbd5e1;
+    }
+
+    .tab-button.active {
+        color: #0f172a;
+        font-weight: 600;
+        border-bottom-color: #4bc712;
+    }
+
+    /* ---- Tarjeta contenedora del contenido activo ---- */
+    .tab-content-card {
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 28px;
+        box-shadow: 0 12px 30px rgba(0,0,0,0.04);
+    }
+
+    /* ========== ADAPTACIÓN DE ELEMENTOS INTERNOS (Tarjetas, tablas, formularios, etc.) ========== */
+    /* Reestilizamos todos los componentes de Bootstrap para que sean coherentes */
+
+    .card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+        margin-bottom: 24px;
+    }
+
+    .card-header {
+        border-radius: 16px 16px 0 0 !important;
+        padding: 14px 20px;
+        font-weight: 600;
+        border-bottom: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #0f172a;
+    }
+
+    /* Colores de cabeceras personalizados */
+    .card-header.bg-success {
+        background: #4bc712 !important;
+        color: #fff !important;
+    }
+    .card-header.bg-secondary {
+        background: #64748b !important;
+        color: #fff !important;
+    }
+    .card-header.bg-info {
+        background: #0ea5e9 !important;
+        color: #fff !important;
+    }
+    .card-header.bg-warning {
+        background: #f59e0b !important;
+        color: #0f172a !important;
+    }
+    .card-header.bg-dark {
+        background: #0f172a !important;
+        color: #fff !important;
+    }
+    .card-header.bg-light {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .card-body {
+        padding: 20px;
+    }
+
+    /* Tablas */
+    .table {
+        width: 100%;
+        border-collapse: collapse;
+        color: #334155;
+        margin-bottom: 0;
+    }
+
+    .table th {
+        background: #f8fafc;
+        color: #475569;
+        font-weight: 600;
+        padding: 12px 14px;
+        border-bottom: 2px solid #e2e8f0;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+
+    .table td {
+        padding: 12px 14px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+
+    .table-hover tbody tr:hover {
+        background-color: #f8fafc;
+    }
+
+    .table-striped tbody tr:nth-child(odd) {
+        background-color: #fafbfc;
+    }
+
+    .table-sm th,
+    .table-sm td {
+        padding: 8px 12px;
+        font-size: 0.8rem;
+    }
+
+    /* Badges */
+    .badge {
+        display: inline-block;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        letter-spacing: 0.3px;
+    }
+
+    .badge.bg-success { background: #dcfce7 !important; color: #15803d !important; }
+    .badge.bg-secondary { background: #f1f5f9 !important; color: #475569 !important; border: 1px solid #e2e8f0; }
+    .badge.bg-info { background: #e0f2fe !important; color: #0369a1 !important; }
+    .badge.bg-warning { background: #fef9c3 !important; color: #854d0e !important; }
+    .badge.bg-dark { background: #0f172a !important; color: #fff !important; }
+    .badge.bg-light { background: #f8fafc !important; color: #0f172a !important; border: 1px solid #e2e8f0; }
+
+    /* Formularios */
+    .form-label {
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: #334155;
+        margin-bottom: 6px;
+    }
+
+    .form-control,
+    .form-select {
+        width: 100%;
+        padding: 10px 14px;
+        background: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 10px;
+        font-size: 0.9rem;
+        color: #0f172a;
+        transition: all 0.2s;
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+        outline: none;
+        border-color: #4bc712;
+        box-shadow: 0 0 0 3px rgba(75, 199, 18, 0.15);
+        background: #fff;
+    }
+
+    .input-group {
+        display: flex;
+    }
+
+    .input-group .form-control {
+        border-radius: 10px 0 0 10px;
+    }
+
+    .input-group .btn-outline-secondary {
+        border-radius: 0 10px 10px 0;
+        border: 1.5px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    /* Botones */
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 500;
+        border-radius: 10px;
+        padding: 10px 20px;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.2s;
+        border: 1.5px solid transparent;
+        text-decoration: none;
+    }
+
+    .btn-success { background: #4bc712; color: #fff; border-color: #4bc712; }
+    .btn-success:hover { background: #3fa80e; border-color: #3fa80e; }
+    .btn-secondary { background: #e2e8f0; color: #334155; border-color: #cbd5e1; }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-info { background: #0ea5e9; color: #fff; border-color: #0ea5e9; }
+    .btn-info:hover { background: #0284c7; }
+    .btn-warning { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
+    .btn-warning:hover { background: #d97706; }
+    .btn-dark { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .btn-dark:hover { background: #1e293b; }
+    .btn-light { background: #f8fafc; color: #0f172a; border-color: #e2e8f0; }
+    .btn-light:hover { background: #e2e8f0; }
+    .btn-outline-success { background: transparent; color: #4bc712; border-color: #4bc712; }
+    .btn-outline-success:hover { background: #4bc712; color: #fff; }
+    .btn-outline-secondary { background: transparent; color: #64748b; border-color: #64748b; }
+    .btn-outline-secondary:hover { background: #64748b; color: #fff; }
+    .btn-outline-primary { background: transparent; color: #4bc712; border-color: #4bc712; }
+    .btn-outline-primary:hover { background: #4bc712; color: #fff; }
+    .btn-outline-danger { background: transparent; color: #dc2626; border-color: #dc2626; }
+    .btn-outline-danger:hover { background: #dc2626; color: #fff; }
+    .btn-outline-dark { background: transparent; color: #0f172a; border-color: #0f172a; }
+    .btn-outline-dark:hover { background: #0f172a; color: #fff; }
+    .btn-outline-info { background: transparent; color: #0ea5e9; border-color: #0ea5e9; }
+    .btn-outline-info:hover { background: #0ea5e9; color: #fff; }
+    .btn-link { background: none; border: none; padding: 0; color: #0f172a; }
+    .btn-sm { padding: 6px 14px; font-size: 0.8rem; border-radius: 8px; }
+
+    /* Iconos de acciones en tablas */
+    .table-actions i {
+        margin: 0 5px;
+        cursor: pointer;
+        color: #64748b;
+        transition: color 0.2s;
+    }
+    .table-actions i:hover { color: #0f172a; }
+    .text-primary i, .text-primary { color: #4bc712 !important; }
+    .text-danger i, .text-danger { color: #dc2626 !important; }
+
+    /* Form check (switch) */
+    .form-check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .form-check-input {
+        width: 2.2em;
+        height: 1.2em;
+        background: #e2e8f0;
+        border-radius: 1em;
+        appearance: none;
+        cursor: pointer;
+        transition: background 0.2s;
+        border: 1px solid #cbd5e1;
+    }
+    .form-check-input:checked {
+        background: #4bc712;
+        border-color: #4bc712;
+    }
+
+    /* Útiles */
+    .mb-3 { margin-bottom: 16px; }
+    .mb-4 { margin-bottom: 24px; }
+    .mt-2 { margin-top: 10px; }
+    .mt-3 { margin-top: 16px; }
+    .mt-4 { margin-top: 24px; }
+    .me-1 { margin-right: 5px; }
+    .me-2 { margin-right: 10px; }
+    .me-3 { margin-right: 16px; }
+    .ms-1 { margin-left: 5px; }
+    .ms-2 { margin-left: 10px; }
+    .gap-2 { gap: 10px; }
+    .d-flex { display: flex; }
+    .flex-wrap { flex-wrap: wrap; }
+    .justify-content-between { justify-content: space-between; }
+    .align-items-center { align-items: center; }
+    .d-inline { display: inline; }
+
+    .row {
+        display: flex;
+        flex-wrap: wrap;
+        margin: -8px;
+    }
+    .col-md-2, .col-md-3, .col-md-4, .col-md-6, .col-lg-4, .col-lg-6, .col-12 {
+        padding: 8px;
+    }
+    .col-md-2 { width: 16.666%; }
+    .col-md-3 { width: 25%; }
+    .col-md-4 { width: 33.333%; }
+    .col-md-6 { width: 50%; }
+    .col-lg-4 { width: 33.333%; }
+    .col-lg-6 { width: 50%; }
+    .col-12 { width: 100%; }
+
+    .shadow-sm { box-shadow: 0 2px 8px rgba(0,0,0,0.04) !important; }
+    .table-responsive { overflow-x: auto; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .top-bar { flex-direction: column; align-items: flex-start; gap: 10px; }
+        .custom-tabs { overflow-x: auto; flex-wrap: nowrap; }
+        .col-md-2, .col-md-3, .col-md-4, .col-md-6,
+        .col-lg-4, .col-lg-6 { width: 100%; }
+    }
+</style>
 </head>
 <body>
     <div class="container">
@@ -1550,6 +1964,98 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('activoSocioCheck').checked = true;
         }
 
+        function actualizarPreviewIconoCurso(icono) {
+            const iconoNormalizado = (icono || '').toString().trim() || 'fa-book';
+            const input = document.getElementById('cursoIcono');
+            const preview = document.getElementById('iconoPreview');
+            if (input) {
+                input.value = iconoNormalizado;
+            }
+            if (preview) {
+                preview.className = 'fas ' + iconoNormalizado;
+            }
+
+            document.querySelectorAll('.curso-icon-option').forEach((button) => {
+                const isActive = button.dataset.icon === iconoNormalizado;
+                button.classList.toggle('btn-success', isActive);
+                button.classList.toggle('text-white', isActive);
+                button.classList.toggle('btn-light', !isActive);
+            });
+        }
+
+        function toggleSelectorIconosCurso(forceOpen = null) {
+            const panel = document.getElementById('cursoIconoSelectorPanel');
+            const trigger = document.getElementById('cursoIconoSelectorToggle');
+            if (!panel) return;
+
+            const shouldOpen = forceOpen === null ? panel.style.display === 'none' : !!forceOpen;
+            panel.style.display = shouldOpen ? 'block' : 'none';
+            if (trigger) {
+                trigger.innerHTML = shouldOpen ? 'Ocultar iconos' : 'Elegir icono';
+            }
+
+            if (shouldOpen) {
+                const filtro = document.getElementById('cursoIconoFiltro');
+                if (filtro) {
+                    filtro.focus();
+                }
+            }
+        }
+
+        function seleccionarIconoCurso(icono) {
+            actualizarPreviewIconoCurso(icono);
+        }
+
+        function filtrarIconosCurso() {
+            const filtro = document.getElementById('cursoIconoFiltro');
+            const texto = normalizarTextoAdmin(filtro ? filtro.value : '');
+            document.querySelectorAll('.curso-icon-option').forEach((button) => {
+                const etiqueta = normalizarTextoAdmin(button.dataset.iconLabel || button.dataset.icon || '');
+                button.style.display = etiqueta.includes(texto) ? 'inline-flex' : 'none';
+            });
+        }
+
+        function setReportFilterGroupVisible(groupId, visible) {
+            const group = document.getElementById(groupId);
+            if (!group) return;
+
+            group.style.display = visible ? '' : 'none';
+            group.querySelectorAll('.report-filter-input').forEach((input) => {
+                input.disabled = !visible;
+            });
+        }
+
+        function reportHasSelectedCourseWithLevels() {
+            const courseSelect = document.getElementById('reportCoursesSelect');
+            if (!courseSelect || courseSelect.disabled) return false;
+
+            return Array.from(courseSelect.selectedOptions).some((option) => option.dataset.hasLevels === '1');
+        }
+
+        function updateReportFiltersVisibility() {
+            const scopeSelect = document.getElementById('reportScopeSelect');
+            const modeSelect = document.getElementById('reportModeSelect');
+            if (!scopeSelect || !modeSelect) return;
+
+            const scope = scopeSelect.value;
+            const mode = modeSelect.value;
+            const isCustom = mode === 'custom';
+            const showMasterclass = isCustom && (scope === 'general' || scope === 'masterclass');
+            const showCourses = isCustom && (scope === 'general' || scope === 'courses');
+            const showLevels = showCourses && reportHasSelectedCourseWithLevels();
+
+            setReportFilterGroupVisible('reportDateFromGroup', isCustom);
+            setReportFilterGroupVisible('reportDateToGroup', isCustom);
+            setReportFilterGroupVisible('reportMasterclassGroup', showMasterclass);
+            setReportFilterGroupVisible('reportCoursesGroup', showCourses);
+            setReportFilterGroupVisible('reportLevelsGroup', showLevels);
+
+            const help = document.getElementById('reportFiltersHelp');
+            if (help) {
+                help.style.display = isCustom ? '' : 'none';
+            }
+        }
+
         // Funciones para Cursos
         function editarCurso(curso) {
             if (typeof curso === 'string') {
@@ -1564,16 +2070,10 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('cursoNombre').value = curso.nombre;
             document.getElementById('cursoDescripcion').value = curso.descripcion || '';
             document.getElementById('cursoTipo').value = curso.id_tipo || 1;
-            document.getElementById('cursoIcono').value = curso.icono || 'fa-book';
             document.getElementById('cursoPrecio').value = curso.precio !== null && curso.precio !== undefined ? curso.precio : '';
             document.getElementById('cursoStripeLink').value = curso.stripe_link || '';
             document.getElementById('cursoActivoCheck').checked = curso.activo == 1;
-            
-            // Actualizar previsualización del icono
-            const iconoPreview = document.getElementById('iconoPreview');
-            if (iconoPreview && curso.icono) {
-                iconoPreview.className = 'fas ' + curso.icono;
-            }
+            actualizarPreviewIconoCurso(curso.icono || 'fa-book');
             
             toggleIconoCurso();
             document.getElementById('cursoNombre').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1583,10 +2083,15 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('cursoId').value = '';
             document.getElementById('formCurso').reset();
             document.getElementById('cursoActivoCheck').checked = true;
-            document.getElementById('cursoIcono').value = 'fa-book';
             document.getElementById('cursoPrecio').value = '';
             document.getElementById('cursoStripeLink').value = '';
-            document.getElementById('iconoPreview').className = 'fas fa-book';
+            actualizarPreviewIconoCurso('fa-book');
+            const filtroIcono = document.getElementById('cursoIconoFiltro');
+            if (filtroIcono) {
+                filtroIcono.value = '';
+                filtrarIconosCurso();
+            }
+            toggleSelectorIconosCurso(false);
             toggleIconoCurso();
         }
 
@@ -1716,10 +2221,7 @@ if (isset($_GET['generar_aleatorio'])) {
 
         // Actualizar previsualización del icono mientras se escribe
         document.getElementById('cursoIcono')?.addEventListener('input', function() {
-            const preview = document.getElementById('iconoPreview');
-            if (preview && this.value) {
-                preview.className = 'fas ' + this.value;
-            }
+            actualizarPreviewIconoCurso(this.value);
         });
 
         let modoGuardadoConfig = 'masterclass';
@@ -2457,6 +2959,21 @@ if (isset($_GET['generar_aleatorio'])) {
                 cursoCodigoSelect.addEventListener('change', () => actualizarNivelesCodigo());
                 actualizarNivelesCodigo();
             }
+            actualizarPreviewIconoCurso(document.getElementById('cursoIcono')?.value || 'fa-book');
+
+            const reportScopeSelect = document.getElementById('reportScopeSelect');
+            const reportModeSelect = document.getElementById('reportModeSelect');
+            const reportCoursesSelect = document.getElementById('reportCoursesSelect');
+            if (reportScopeSelect) {
+                reportScopeSelect.addEventListener('change', updateReportFiltersVisibility);
+            }
+            if (reportModeSelect) {
+                reportModeSelect.addEventListener('change', updateReportFiltersVisibility);
+            }
+            if (reportCoursesSelect) {
+                reportCoursesSelect.addEventListener('change', updateReportFiltersVisibility);
+            }
+            updateReportFiltersVisibility();
             
             // Event listeners para precios por nivel
             const cursoNivelSelect = document.getElementById('cursoNivelSelect');

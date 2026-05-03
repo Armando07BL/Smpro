@@ -183,6 +183,181 @@
                     </form>
                 </div>
             </div>
+
+            <div class="card mb-4">
+                <div class="card-header bg-dark text-white">
+                    <i class="fas fa-robot"></i> Automatización y SMTP
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <div class="border rounded p-3 bg-light h-100">
+                                <div class="small text-muted">Pendientes</div>
+                                <div class="fs-4 fw-bold"><?= (int) ($emailDispatchQueueSummary['pending'] ?? 0) ?></div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="border rounded p-3 bg-light h-100">
+                                <div class="small text-muted">Fallidos</div>
+                                <div class="fs-4 fw-bold text-danger"><?= (int) ($emailDispatchQueueSummary['failed'] ?? 0) ?></div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="border rounded p-3 bg-light h-100">
+                                <div class="small text-muted">Enviados</div>
+                                <div class="fs-4 fw-bold text-success"><?= (int) ($emailDispatchQueueSummary['sent'] ?? 0) ?></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form method="post" class="row g-3 mb-4">
+                        <input type="hidden" name="accion" value="send_test_email">
+                        <div class="col-md-6">
+                            <label class="form-label">Correo de prueba</label>
+                            <input type="email" class="form-control" name="test_email" placeholder="correo@dominio.com" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Nombre visible</label>
+                            <input type="text" class="form-control" name="test_name" placeholder="Equipo SmPro">
+                        </div>
+                        <div class="col-12 d-flex gap-2 flex-wrap">
+                            <button type="submit" class="btn btn-outline-dark" <?= !$puedeGestionarConfiguracion ? 'disabled' : '' ?>>
+                                <i class="fas fa-vial"></i> Enviar prueba SMTP
+                            </button>
+                            <button type="button" class="btn btn-success" onclick="document.getElementById('formRunAutomationNow').submit()" <?= !$puedeGestionarConfiguracion ? 'disabled' : '' ?>>
+                                <i class="fas fa-play"></i> Ejecutar automatizaciones ahora
+                            </button>
+                        </div>
+                    </form>
+
+                    <form method="post" id="formRunAutomationNow" class="d-none">
+                        <input type="hidden" name="accion" value="run_automation_now">
+                    </form>
+
+                    <div class="alert alert-light border mb-0">
+                        <div class="fw-bold mb-2">Cron recomendado</div>
+                        <code>php /ruta/a/tu/proyecto/admin/automation_runner.php</code>
+                        <div class="small text-muted mt-2">
+                            Lo ideal es ejecutarlo cada 5 minutos para que los recordatorios y reintentos no dependan de que alguien abra el panel.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header bg-secondary text-white">
+                    <i class="fas fa-list-check"></i> Bitácora de correos
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Plantilla</th>
+                                    <th>Destinatario</th>
+                                    <th>Estado</th>
+                                    <th>Intentos</th>
+                                    <th>Detalle</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (empty($emailDispatchesRecent)): ?>
+                                    <tr><td colspan="7" class="text-center text-muted">Aún no hay correos en bitácora.</td></tr>
+                                <?php else: ?>
+                                    <?php foreach ($emailDispatchesRecent as $dispatch): ?>
+                                        <?php
+                                        $estado = (string) ($dispatch['status'] ?? 'pending');
+                                        $badgeClass = $estado === 'sent' ? 'bg-success' : ($estado === 'failed' ? 'bg-danger' : 'bg-warning text-dark');
+                                        $detalle = trim((string) ($dispatch['last_error'] ?? ''));
+                                        if ($detalle === '' && !empty($dispatch['sent_at'])) {
+                                            $detalle = 'Enviado ' . htmlspecialchars((string) $dispatch['sent_at']);
+                                        } elseif ($detalle === '' && !empty($dispatch['next_attempt_at'])) {
+                                            $detalle = 'Siguiente intento: ' . htmlspecialchars((string) $dispatch['next_attempt_at']);
+                                        } elseif ($detalle === '') {
+                                            $detalle = 'Pendiente de envío';
+                                        }
+                                        ?>
+                                        <tr>
+                                            <td><?= htmlspecialchars(substr((string) ($dispatch['created_at'] ?? ''), 0, 16)) ?></td>
+                                            <td>
+                                                <div><?= htmlspecialchars((string) ($dispatch['template_code'] ?? 'generic')) ?></div>
+                                                <div class="small text-muted"><?= htmlspecialchars((string) ($dispatch['origin'] ?? 'automation')) ?></div>
+                                            </td>
+                                            <td>
+                                                <div><?= htmlspecialchars((string) ($dispatch['recipient_email'] ?? '')) ?></div>
+                                                <?php if (!empty($dispatch['recipient_name'])): ?>
+                                                    <div class="small text-muted"><?= htmlspecialchars((string) $dispatch['recipient_name']) ?></div>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><span class="badge <?= $badgeClass ?>"><?= htmlspecialchars($estado) ?></span></td>
+                                            <td><?= (int) ($dispatch['attempt_count'] ?? 0) ?> / <?= (int) ($dispatch['max_attempts'] ?? 0) ?></td>
+                                            <td class="small"><?= htmlspecialchars($detalle) ?></td>
+                                            <td>
+                                                <?php if (($dispatch['status'] ?? '') !== 'sent'): ?>
+                                                    <form method="post">
+                                                        <input type="hidden" name="accion" value="retry_email_dispatch">
+                                                        <input type="hidden" name="dispatchId" value="<?= (int) $dispatch['id'] ?>">
+                                                        <button type="submit" class="btn btn-sm btn-outline-primary" <?= !$puedeGestionarConfiguracion ? 'disabled' : '' ?>>Reintentar</button>
+                                                    </form>
+                                                <?php else: ?>
+                                                    <span class="small text-success">Listo</span>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header bg-light">
+                    <i class="fas fa-history"></i> Últimas ejecuciones automáticas
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Inicio</th>
+                                    <th>Origen</th>
+                                    <th>Confirmaciones</th>
+                                    <th>Recordatorios</th>
+                                    <th>Enviados</th>
+                                    <th>Fallidos</th>
+                                    <th>Pendientes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (empty($automationRunsRecent)): ?>
+                                    <tr><td colspan="7" class="text-center text-muted">Aún no hay ejecuciones registradas.</td></tr>
+                                <?php else: ?>
+                                    <?php foreach ($automationRunsRecent as $run): ?>
+                                        <tr>
+                                            <td><?= htmlspecialchars(substr((string) ($run['started_at'] ?? ''), 0, 16)) ?></td>
+                                            <td>
+                                                <div><?= htmlspecialchars((string) ($run['run_source'] ?? 'manual')) ?></div>
+                                                <?php if (!empty($run['admin_nombre'])): ?>
+                                                    <div class="small text-muted"><?= htmlspecialchars((string) $run['admin_nombre']) ?></div>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= (int) ($run['confirmations_queued'] ?? 0) ?></td>
+                                            <td><?= (int) ($run['reminders_queued'] ?? 0) ?></td>
+                                            <td><?= (int) ($run['dispatched_sent'] ?? 0) ?></td>
+                                            <td><?= (int) ($run['dispatched_failed'] ?? 0) ?></td>
+                                            <td><?= (int) ($run['pending_after_run'] ?? 0) ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>

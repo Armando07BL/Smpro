@@ -2,6 +2,38 @@
 /**
  * Pestaña Cursos - Gestión de cursos y precios por nivel
  */
+$iconosCursoDisponibles = [
+    'fa-book',
+    'fa-graduation-cap',
+    'fa-laptop-code',
+    'fa-desktop',
+    'fa-mobile-alt',
+    'fa-tablet-alt',
+    'fa-tools',
+    'fa-shield-alt',
+    'fa-user-circle',
+    'fa-users',
+    'fa-briefcase',
+    'fa-chart-line',
+    'fa-chart-bar',
+    'fa-lightbulb',
+    'fa-robot',
+    'fa-microchip',
+    'fa-globe',
+    'fa-language',
+    'fa-headset',
+    'fa-comments',
+    'fa-bullhorn',
+    'fa-camera',
+    'fa-video',
+    'fa-pen-fancy',
+    'fa-paint-brush',
+    'fa-calculator',
+    'fa-file-excel',
+    'fa-file-word',
+    'fa-file-powerpoint',
+    'fa-keyboard',
+];
 ?>
 <div class="tab-pane fade <?= ($tabActiva === 'cursos') ? 'show active' : '' ?>" id="cursos" role="tabpanel">
     <div class="row">
@@ -31,12 +63,39 @@
                             <small class="text-muted">Los cursos "por nivel" se mostrarán con selector de nivel en la página pública.</small>
                         </div>
                         <div class="mb-3" id="iconoSection">
-                            <label class="form-label">Icono FontAwesome</label>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <label class="form-label mb-0" for="cursoIconoSelectorToggle" style="cursor:pointer;" onclick="toggleSelectorIconosCurso()">
+                                    Icono FontAwesome
+                                </label>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="cursoIconoSelectorToggle" onclick="toggleSelectorIconosCurso()">
+                                    Elegir icono
+                                </button>
+                            </div>
                             <div class="input-group">
                                 <span class="input-group-text"><i id="iconoPreview" class="fas fa-book"></i></span>
                                 <input type="text" class="form-control" name="curso_icono" id="cursoIcono" placeholder="fa-book" value="fa-book">
                             </div>
-                            <small class="text-muted">Ejemplos: fa-shield-alt, fa-user-circle, fa-mobile-alt, fa-tools, fa-laptop-code</small>
+                            <small class="text-muted d-block mt-2">Puedes escribir el código manualmente o elegirlo desde la lista visual.</small>
+                            <div id="cursoIconoSelectorPanel" class="border rounded p-3 mt-3" style="display:none; background:#f8fafc;">
+                                <div class="mb-3">
+                                    <input type="text" class="form-control" id="cursoIconoFiltro" placeholder="Buscar icono..." oninput="filtrarIconosCurso()">
+                                </div>
+                                <div class="d-flex flex-wrap gap-2" id="cursoIconoOptions">
+                                    <?php foreach ($iconosCursoDisponibles as $iconoCurso): ?>
+                                        <button
+                                            type="button"
+                                            class="btn btn-light btn-sm curso-icon-option"
+                                            data-icon="<?= htmlspecialchars($iconoCurso) ?>"
+                                            data-icon-label="<?= htmlspecialchars($iconoCurso) ?>"
+                                            onclick="seleccionarIconoCurso('<?= htmlspecialchars($iconoCurso, ENT_QUOTES, 'UTF-8') ?>')"
+                                            title="<?= htmlspecialchars($iconoCurso) ?>"
+                                        >
+                                            <i class="fas <?= htmlspecialchars($iconoCurso) ?>"></i>
+                                            <span><?= htmlspecialchars($iconoCurso) ?></span>
+                                        </button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
                         </div>
                         <div class="mb-3" id="cursoPrecioSection">
                             <label class="form-label">Precio normal (MXN)</label>

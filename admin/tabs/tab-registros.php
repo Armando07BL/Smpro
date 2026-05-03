@@ -111,11 +111,11 @@ $totalCursosCertificados = count(array_filter($courseRegistrationsDetail, static
             <span class="small">PDF y XLSX</span>
         </div>
         <div class="card-body">
-            <form method="get" action="export_report.php" target="_blank">
+            <form method="get" action="export_report.php" target="_blank" id="reportExportForm">
                 <div class="row g-3">
                     <div class="col-md-2">
                         <label class="form-label">Reporte</label>
-                        <select class="form-select" name="scope">
+                        <select class="form-select" name="scope" id="reportScopeSelect">
                             <option value="general">General</option>
                             <option value="masterclass">Masterclass</option>
                             <option value="courses">Cursos</option>
@@ -123,7 +123,7 @@ $totalCursosCertificados = count(array_filter($courseRegistrationsDetail, static
                     </div>
                     <div class="col-md-2">
                         <label class="form-label">Modo</label>
-                        <select class="form-select" name="mode">
+                        <select class="form-select" name="mode" id="reportModeSelect">
                             <option value="complete">Completo</option>
                             <option value="custom">Personalizado</option>
                         </select>
@@ -135,17 +135,17 @@ $totalCursosCertificados = count(array_filter($courseRegistrationsDetail, static
                             <option value="xlsx">XLSX</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-3 report-filter-group" id="reportDateFromGroup">
                         <label class="form-label">Desde</label>
-                        <input type="date" class="form-control" name="date_from">
+                        <input type="date" class="form-control report-filter-input" name="date_from" id="reportDateFromInput">
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-3 report-filter-group" id="reportDateToGroup">
                         <label class="form-label">Hasta</label>
-                        <input type="date" class="form-control" name="date_to">
+                        <input type="date" class="form-control report-filter-input" name="date_to" id="reportDateToInput">
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-4 report-filter-group" id="reportMasterclassGroup">
                         <label class="form-label">Masterclass</label>
-                        <select class="form-select" name="masterclass_ids[]" multiple size="4">
+                        <select class="form-select report-filter-input" name="masterclass_ids[]" id="reportMasterclassSelect" multiple size="4">
                             <?php foreach ($masterclassHistorial as $masterclass): ?>
                                 <option value="<?= (int) $masterclass['id'] ?>">
                                     <?= htmlspecialchars($masterclass['title']) ?><?= !empty($masterclass['event_date']) ? ' - ' . htmlspecialchars($masterclass['event_date']) : '' ?>
@@ -153,21 +153,29 @@ $totalCursosCertificados = count(array_filter($courseRegistrationsDetail, static
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-4 report-filter-group" id="reportCoursesGroup">
                         <label class="form-label">Cursos</label>
-                        <select class="form-select" name="course_ids[]" multiple size="4">
+                        <select class="form-select report-filter-input" name="course_ids[]" id="reportCoursesSelect" multiple size="4">
                             <?php foreach ($cursos as $curso): ?>
-                                <option value="<?= (int) $curso['id'] ?>"><?= htmlspecialchars($curso['nombre']) ?></option>
+                                <?php $cursoTieneNiveles = !empty($nivelesPorCursoMap[$curso['id']]); ?>
+                                <option value="<?= (int) $curso['id'] ?>" data-has-levels="<?= $cursoTieneNiveles ? '1' : '0' ?>">
+                                    <?= htmlspecialchars($curso['nombre']) ?>
+                                </option>
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-4 report-filter-group" id="reportLevelsGroup">
                         <label class="form-label">Niveles</label>
-                        <select class="form-select" name="level_ids[]" multiple size="4">
+                        <select class="form-select report-filter-input" name="level_ids[]" id="reportLevelsSelect" multiple size="4">
                             <?php foreach ($niveles as $nivel): ?>
                                 <option value="<?= (int) $nivel['id'] ?>"><?= htmlspecialchars($nivel['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
+                    </div>
+                    <div class="col-12">
+                        <div class="small text-muted report-filter-group" id="reportFiltersHelp">
+                            En modo completo se genera un reporte global. En modo personalizado solo se muestran los filtros necesarios según el tipo de reporte elegido.
+                        </div>
                     </div>
                     <div class="col-12 d-flex justify-content-end">
                         <button type="submit" class="btn btn-dark" <?= !$puedeGestionarReportes ? 'disabled' : '' ?>><i class="fas fa-download"></i> Exportar reporte</button>

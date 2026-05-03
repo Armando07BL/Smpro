@@ -1,8 +1,8 @@
 {
     "masterClass": {
-        "title": "Master Class: Primeros auxilios en TI -ver 3",
+        "title": "Master Class: Primeros auxilios en TI -ver 5",
         "description": "Descubre las herramientas esenciales para tu evolución digital. Una sesión especial completamente gratuita.",
-        "date": "2026-04-29",
+        "date": "2026-05-28",
         "time": "19:00",
         "duration": "90 minutos",
         "modalidad": "Zoom en vivo",
@@ -12,11 +12,22 @@
     },
     "calendarEvents": [
         {
+            "id": 11,
             "tipo": "masterclass",
-            "titulo": "Master Class: Primeros auxilios en TI -ver 3",
-            "fecha": "2026-04-29",
+            "titulo": "Master Class: Primeros auxilios en TI -ver 5",
+            "fecha": "2026-05-28",
             "hora": "19:00",
-            "modalidad": "Zoom en vivo"
+            "modalidad": "Zoom en vivo",
+            "curso_id": null,
+            "nivel_id": null,
+            "link_zoom": "https:\/\/us06web.zoom.us\/j\/85484884997?pwd=xn3oaycqnuONfpArU3mBRC1aHALzYy.1",
+            "meeting_id": "854 8488 4997",
+            "meeting_password": "302648",
+            "duracion_total": "",
+            "numero_secciones": "",
+            "horas_por_seccion": "",
+            "distribucion_fechas": "",
+            "internal_notes": ""
         }
     ]
 }
