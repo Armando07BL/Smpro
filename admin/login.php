@@ -25,11 +25,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     
     if ($usuario && $password) {
         $pdo = getDB();
-        $stmt = $pdo->prepare("SELECT id, usuario, password_hash, nombre FROM usuarios_admin WHERE usuario = ? AND activo = 1");
-        $stmt->execute([$usuario]);
+        $stmt = $pdo->prepare("SELECT id, usuario, correo, password_hash, nombre, is_blocked FROM usuarios_admin WHERE (usuario = ? OR correo = ?) AND activo = 1 LIMIT 1");
+        $stmt->execute([$usuario, $usuario]);
         $user = $stmt->fetch();
         
-        if ($user && password_verify($password, $user['password_hash'])) {
+        if ($user && !empty($user['is_blocked'])) {
+            $error = 'La cuenta está bloqueada. Usa el enlace de restablecimiento de contraseña o contacta al administrador principal.';
+        } elseif ($user && password_verify($password, $user['password_hash'])) {
             $_SESSION['admin_id'] = $user['id'];
             $_SESSION['admin_nombre'] = $user['nombre'] ?? $user['usuario'];
             $pdo->prepare("UPDATE usuarios_admin SET last_login_at = NOW() WHERE id = ?")->execute([$user['id']]);
@@ -227,7 +229,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <form method="post">
             <div class="form-group">
-                <label for="usuario" class="form-label">Usuario</label>
+                <label for="usuario" class="form-label">Usuario o Correo electrónico</label>
                 <input type="text" class="input-field" id="usuario" name="usuario" required autofocus>
             </div>
             <div class="form-group">

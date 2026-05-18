@@ -2,6 +2,9 @@
 /**
  * Pestaña Contenido / Correos - Configuración de Master Class, eventos y envío de correos
  */
+$automationRunnerPath = realpath(__DIR__ . '/../../admin/automation_runner.php');
+$automationRunnerPath = $automationRunnerPath ?: '/ruta/a/tu/proyecto/admin/automation_runner.php';
+$cronKeyOption = defined('CRON_RUN_KEY') && CRON_RUN_KEY !== '' ? ' --key=' . htmlspecialchars(CRON_RUN_KEY) : '';
 ?>
 <div class="tab-pane fade <?= ($tabActiva === 'config') ? 'show active' : '' ?>" id="configuracion" role="tabpanel">
     <div class="row">
@@ -212,6 +215,7 @@
 
                     <form method="post" class="row g-3 mb-4">
                         <input type="hidden" name="accion" value="send_test_email">
+                        <input type="hidden" name="tab" value="config">
                         <div class="col-md-6">
                             <label class="form-label">Correo de prueba</label>
                             <input type="email" class="form-control" name="test_email" placeholder="correo@dominio.com" required>
@@ -232,11 +236,12 @@
 
                     <form method="post" id="formRunAutomationNow" class="d-none">
                         <input type="hidden" name="accion" value="run_automation_now">
+                        <input type="hidden" name="tab" value="config">
                     </form>
 
                     <div class="alert alert-light border mb-0">
                         <div class="fw-bold mb-2">Cron recomendado</div>
-                        <code>php /ruta/a/tu/proyecto/admin/automation_runner.php</code>
+                        <code>php <?= htmlspecialchars($automationRunnerPath) ?><?= $cronKeyOption ?></code>
                         <div class="small text-muted mt-2">
                             Lo ideal es ejecutarlo cada 5 minutos para que los recordatorios y reintentos no dependan de que alguien abra el panel.
                         </div>

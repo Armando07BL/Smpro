@@ -71,8 +71,10 @@ function enviarCorreoPHPMailer($destinatario, $asunto, $cuerpoHTML, $fromEmail, 
     try {
         if (!empty($smtpConfig['port']) && $smtpConfig['port'] == 465) {
             $attemptSend(465, PHPMailer::ENCRYPTION_SMTPS);
-        } elseif ($error === '') {
+        } elseif (!empty($smtpConfig['port'])) {
             $attemptSend($smtpConfig['port'], PHPMailer::ENCRYPTION_SMTPS);
+        } else {
+            $attemptSend(587, PHPMailer::ENCRYPTION_STARTTLS);
         }
         return ['success' => true, 'debug' => $debugLog];
     } catch (Exception $e) {
@@ -165,6 +167,10 @@ if (isset($_GET['generar_aleatorio'])) {
     header('Content-Type: application/json');
     echo json_encode(['codigo' => $codigo]);
     exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['tab'])) {
+    $_GET['tab'] = (string) $_POST['tab'];
 }
 
 $configPath = __DIR__ . '/../site_config.json';
@@ -293,7 +299,7 @@ $cursosNormales = $pdo->query("
     SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo,
            c.precio, c.stripe_link
     FROM cursos c
-    WHERE c.id_tipo = 1 AND c.activo = 1
+    WHERE c.id_tipo = 1
     ORDER BY c.nombre
 ")->fetchAll();
 
@@ -303,7 +309,7 @@ $cursosPorNivel = $pdo->query("
     SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo,
            c.precio, c.stripe_link
     FROM cursos c
-    WHERE c.id_tipo = 2 AND c.activo = 1
+    WHERE c.id_tipo = 2
     ORDER BY c.nombre
 ")->fetchAll();
 
@@ -414,7 +420,7 @@ foreach ($eventosCorreoManual as $eventoCorreo) {
 // Obtener administradores y roles
 $rolesAdmin = $pdo->query("SELECT id, code, nombre FROM admin_roles ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
 $administradores = $pdo->query(
-    "SELECT ua.id, ua.usuario, ua.nombre, ua.activo, ua.role_id,
+    "SELECT ua.id, ua.usuario, ua.correo, ua.nombre, ua.avatar_url, ua.activo, ua.role_id,
             ua.can_manage_admins, ua.can_manage_settings, ua.can_delete_records, ua.can_manage_reports,
             ar.code AS role_code, ar.nombre AS role_nombre
      FROM usuarios_admin ua
@@ -693,10 +699,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
             }
         }
     } elseif ($_POST['accion'] === 'enviar_correo_manual') {
-        if (!$puedeGestionarConfiguracion) {
-            $error = 'No tienes permisos para enviar correos manuales.';
-        }
-
         $nombre = trim($_POST['nombre'] ?? '');
         $correo = trim($_POST['correo'] ?? '');
         $tipo_inscripcion = trim($_POST['tipo_inscripcion'] ?? '');
@@ -764,20 +766,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
             $error = 'Ingresa el nombre del curso.';
         } elseif ($error === '') {
             try {
-                if ($id) {
-                    $sql = "UPDATE cursos SET nombre = ?, descripcion = ?, id_tipo = ?, icono = ?, activo = ?, precio = ?, stripe_link = ? WHERE id = ?";
-                    $stmt = $pdo->prepare($sql);
-                    $stmt->execute([$nombre, $descripcion, $id_tipo, $icono, $activo, $curso_precio, $curso_stripe_link, $id]);
-                    $mensaje = 'Curso actualizado.';
-                } else {
-                    $sql = "INSERT INTO cursos (nombre, descripcion, id_tipo, icono, activo, precio, stripe_link) VALUES (?, ?, ?, ?, ?, ?, ?)";
-                    $stmt = $pdo->prepare($sql);
-                    $stmt->execute([$nombre, $descripcion, $id_tipo, $icono, $activo, $curso_precio, $curso_stripe_link]);
-                    $id = $pdo->lastInsertId();
-                    $mensaje = 'Curso creado.';
+                $imagen_archivo = null;
+                $imagen_url = null;
+
+                // Procesar imagen si se subió una
+                if (!empty($_FILES['curso_imagen']) && $_FILES['curso_imagen']['error'] !== UPLOAD_ERR_NO_FILE) {
+                    $imageResult = storeCoursImage($_FILES['curso_imagen']);
+                    if (!$imageResult['success']) {
+                        $error = $imageResult['error'];
+                    } else {
+                        $imagen_archivo = $imageResult['filename'];
+                        $imagen_url = $imageResult['url'];
+                    }
+                } elseif (!empty($_POST['curso_imagen_actual'])) {
+                    // Mantener la imagen actual si no se subió una nueva
+                    // Se obtiene de la BD en la siguiente consulta
+                    $stmt = $pdo->prepare("SELECT imagen_archivo, imagen_url FROM cursos WHERE id = ? LIMIT 1");
+                    $stmt->execute([$id]);
+                    $cursoActual = $stmt->fetch(PDO::FETCH_ASSOC);
+                    if ($cursoActual) {
+                        $imagen_archivo = $cursoActual['imagen_archivo'];
+                        $imagen_url = $cursoActual['imagen_url'];
+                    }
                 }
-                header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=cursos');
-                exit;
+
+                if ($error === '') {
+                    if ($id) {
+                        // Actualizar
+                        if ($imagen_archivo !== null) {
+                            $sql = "UPDATE cursos SET nombre = ?, descripcion = ?, id_tipo = ?, icono = ?, activo = ?, precio = ?, stripe_link = ?, imagen_archivo = ?, imagen_url = ? WHERE id = ?";
+                            $stmt = $pdo->prepare($sql);
+                            $stmt->execute([$nombre, $descripcion, $id_tipo, $icono, $activo, $curso_precio, $curso_stripe_link, $imagen_archivo, $imagen_url, $id]);
+                        } else {
+                            $sql = "UPDATE cursos SET nombre = ?, descripcion = ?, id_tipo = ?, icono = ?, activo = ?, precio = ?, stripe_link = ? WHERE id = ?";
+                            $stmt = $pdo->prepare($sql);
+                            $stmt->execute([$nombre, $descripcion, $id_tipo, $icono, $activo, $curso_precio, $curso_stripe_link, $id]);
+                        }
+                        $mensaje = 'Curso actualizado.';
+                    } else {
+                        // Crear
+                        $sql = "INSERT INTO cursos (nombre, descripcion, id_tipo, icono, activo, precio, stripe_link, imagen_archivo, imagen_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                        $stmt = $pdo->prepare($sql);
+                        $stmt->execute([$nombre, $descripcion, $id_tipo, $icono, $activo, $curso_precio, $curso_stripe_link, $imagen_archivo, $imagen_url]);
+                        $id = $pdo->lastInsertId();
+                        $mensaje = 'Curso creado.';
+                    }
+
+                    // Sincronizar con Moodle
+                    if (defined('MOODLE_API_TOKEN') && MOODLE_API_TOKEN !== '') {
+                        if ($id_tipo == 2) {
+                            // Curso por nivel - crear múltiples cursos en Moodle
+                            $syncResult = syncCourseByLevelToMoodle($pdo, $id);
+                            if (!$syncResult['success']) {
+                                $mensaje .= ' [Moodle Niveles: ' . htmlspecialchars($syncResult['error']) . ']';
+                            } else {
+                                $moodleData = $syncResult['data']['moodle_courses'] ?? [];
+                                $mensaje .= ' [Moodle: Creados ' . count($moodleData) . ' cursos por nivel]';
+                            }
+                        } else {
+                            // Curso normal - crear un curso en Moodle
+                            $syncResult = syncCourseToMoodle($pdo, $id);
+                            if (!$syncResult['success']) {
+                                $mensaje .= ' [Moodle: ' . htmlspecialchars($syncResult['error']) . ']';
+                            }
+                        }
+                    }
+
+                    header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=cursos');
+                    exit;
+                }
             } catch (PDOException $e) {
                 $error = 'Error: ' . $e->getMessage();
             }
@@ -879,18 +936,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
 
         $id = !empty($_POST['adminId']) ? (int)$_POST['adminId'] : null;
         $usuario = trim($_POST['admin_usuario'] ?? '');
+        $correo = trim($_POST['admin_correo'] ?? '');
         $nombre = trim($_POST['admin_nombre'] ?? '');
         $password = $_POST['admin_password'] ?? '';
+        $confirmPassword = $_POST['admin_confirm_password'] ?? '';
+        $usarPasswordAleatorio = isset($_POST['generar_password']);
         $activo = isset($_POST['admin_activo']) ? 1 : 0;
+        $avatarUrl = null;
         $roleIds = $pdo->query("SELECT code, id FROM admin_roles")->fetchAll(PDO::FETCH_KEY_PAIR);
         $principalRoleId = isset($roleIds['principal']) ? (int) $roleIds['principal'] : null;
         $secundarioRoleId = isset($roleIds['secundario']) ? (int) $roleIds['secundario'] : null;
 
         if ($error === '' && !$usuario) {
             $error = 'Ingresa usuario.';
-        } elseif ($error === '' && !$id && !$password) {
-            $error = 'Ingresa contraseña para nuevo administrador.';
+        } elseif ($error === '' && !$correo) {
+            $error = 'Ingresa correo electrónico.';
+        } elseif ($error === '' && !filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+            $error = 'Correo electrónico inválido.';
+        } elseif ($error === '' && !$nombre) {
+            $error = 'Ingresa el nombre del administrador.';
+        } elseif ($error === '' && !$id && !$password && !$usarPasswordAleatorio) {
+            $error = 'Ingresa contraseña o selecciona generar contraseña aleatoria.';
+        } elseif ($error === '' && $password !== '' && $password !== $confirmPassword) {
+            $error = 'Las contraseñas no coinciden.';
         } elseif ($error === '') {
+            try {
+                if (!empty($_FILES['admin_avatar']) && $_FILES['admin_avatar']['error'] !== UPLOAD_ERR_NO_FILE) {
+                    $avatarUrl = storeAdminAvatar($_FILES['admin_avatar']);
+                }
+
+                $stmt = $pdo->prepare("SELECT id FROM usuarios_admin WHERE (usuario = ? OR correo = ?) AND id <> ? LIMIT 1");
+                $stmt->execute([$usuario, $correo, $id ?: 0]);
+                if ($stmt->fetch()) {
+                    $error = 'El usuario o correo ya existe en otro administrador.';
+                }
+            } catch (Throwable $e) {
+                $error = 'Error al procesar el avatar: ' . $e->getMessage();
+            }
+        }
+
+        if ($error === '') {
             try {
                 $esPrincipal = $id === 1;
                 $roleId = $esPrincipal ? $principalRoleId : $secundarioRoleId;
@@ -899,40 +984,246 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
                 $canManageSettings = $esPrincipal ? 1 : 0;
                 $canDeleteRecords = $esPrincipal ? 1 : 0;
                 $canManageReports = $esPrincipal ? 1 : 0;
+                $passwordHash = null;
+
+                if ($usarPasswordAleatorio && !$id) {
+                    $password = generateRandomPassword(12);
+                    $confirmPassword = $password;
+                }
+
+                if ($password !== '') {
+                    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+                }
 
                 if ($id) {
-                    if ($password === '') {
-                        // No cambiar contraseña
-                        $sql = "UPDATE usuarios_admin
-                                SET usuario = ?, nombre = ?, role_id = ?, activo = ?,
-                                    can_manage_admins = ?, can_manage_settings = ?, can_delete_records = ?, can_manage_reports = ?
-                                WHERE id = ?";
-                        $stmt = $pdo->prepare($sql);
-                        $stmt->execute([$usuario, $nombre, $roleId, $activo, $canManageAdmins, $canManageSettings, $canDeleteRecords, $canManageReports, $id]);
-                    } else {
-                        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-                        $sql = "UPDATE usuarios_admin
-                                SET usuario = ?, nombre = ?, password_hash = ?, role_id = ?, activo = ?,
-                                    can_manage_admins = ?, can_manage_settings = ?, can_delete_records = ?, can_manage_reports = ?
-                                WHERE id = ?";
-                        $stmt = $pdo->prepare($sql);
-                        $stmt->execute([$usuario, $nombre, $passwordHash, $roleId, $activo, $canManageAdmins, $canManageSettings, $canDeleteRecords, $canManageReports, $id]);
+                    $updates = [
+                        'usuario' => $usuario,
+                        'correo' => $correo,
+                        'nombre' => $nombre,
+                        'role_id' => $roleId,
+                        'activo' => $activo,
+                        'can_manage_admins' => $canManageAdmins,
+                        'can_manage_settings' => $canManageSettings,
+                        'can_delete_records' => $canDeleteRecords,
+                        'can_manage_reports' => $canManageReports,
+                    ];
+                    if ($avatarUrl !== null) {
+                        $updates['avatar_url'] = $avatarUrl;
                     }
+                    if ($passwordHash !== null) {
+                        $updates['password_hash'] = $passwordHash;
+                    }
+                    $setParts = [];
+                    $params = [];
+                    foreach ($updates as $column => $value) {
+                        $setParts[] = "$column = ?";
+                        $params[] = $value;
+                    }
+                    $params[] = $id;
+                    $sql = 'UPDATE usuarios_admin SET ' . implode(', ', $setParts) . ' WHERE id = ?';
+                    $stmt = $pdo->prepare($sql);
+                    $stmt->execute($params);
                     $mensaje = 'Administrador actualizado.';
                 } else {
-                    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+                    $passwordHash = $passwordHash ?? password_hash(generateRandomPassword(12), PASSWORD_DEFAULT);
                     $sql = "INSERT INTO usuarios_admin (
-                                usuario, nombre, password_hash, role_id, activo,
+                                usuario, correo, nombre, password_hash, avatar_url, role_id, activo,
                                 can_manage_admins, can_manage_settings, can_delete_records, can_manage_reports
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                     $stmt = $pdo->prepare($sql);
-                    $stmt->execute([$usuario, $nombre, $passwordHash, $secundarioRoleId, $activo, 0, 0, 0, 0]);
-                    $mensaje = 'Administrador creado.';
+                    $stmt->execute([
+                        $usuario,
+                        $correo,
+                        $nombre,
+                        $passwordHash,
+                        $avatarUrl,
+                        $secundarioRoleId,
+                        $activo,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ]);
+                    $adminId = $pdo->lastInsertId();
+
+                    $resetToken = createAdminResetToken($pdo, $adminId);
+                    $resetLink = sprintf('%s/admin/reset_password.php?token=%s', rtrim((isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'], '/'), urlencode($resetToken));
+                    $emailHtml = buildAdminPasswordResetEmailHtml([
+                        'nombre' => $nombre,
+                        'usuario' => $usuario,
+                        'correo' => $correo,
+                    ], $resetLink);
+                    sendPlatformMail($correo, 'Bienvenido al panel de SmPro - Establece tu contraseña', $emailHtml, null, [], getDefaultSmtpConfig());
+
+                    $mensaje = 'Administrador creado y correo de acceso enviado.';
                 }
+
                 header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=admin');
                 exit;
             } catch (PDOException $e) {
                 $error = 'Error: ' . $e->getMessage();
+            } catch (Throwable $e) {
+                $error = 'Error al crear el administrador: ' . $e->getMessage();
+            }
+        }
+    } elseif ($_POST['accion'] === 'guardar_perfil') {
+        $usuario = trim($_POST['admin_usuario'] ?? '');
+        $correo = trim($_POST['admin_correo'] ?? '');
+        $nombre = trim($_POST['admin_nombre'] ?? '');
+        $password = $_POST['admin_password'] ?? '';
+        $confirmPassword = $_POST['admin_confirm_password'] ?? '';
+        $avatarUrl = null;
+        $sensitiveChanged = false;
+
+        if (!$usuario || !$correo || !$nombre) {
+            $error = 'Completa todos los campos requeridos.';
+        } elseif (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+            $error = 'El correo electrónico no es válido.';
+        } elseif ($password !== '' && $password !== $confirmPassword) {
+            $error = 'Las contraseñas no coinciden.';
+        } elseif ($error === '') {
+            try {
+                if (!empty($_FILES['admin_avatar']) && $_FILES['admin_avatar']['error'] !== UPLOAD_ERR_NO_FILE) {
+                    $avatarUrl = storeAdminAvatar($_FILES['admin_avatar']);
+                }
+
+                $stmt = $pdo->prepare("SELECT id FROM usuarios_admin WHERE (usuario = ? OR correo = ?) AND id <> ? LIMIT 1");
+                $stmt->execute([$usuario, $correo, $adminActual['id']]);
+                if ($stmt->fetch()) {
+                    $error = 'El usuario o correo ya existe en otro administrador.';
+                }
+            } catch (Throwable $e) {
+                $error = 'Error al procesar el avatar: ' . $e->getMessage();
+            }
+        }
+
+        if ($error === '') {
+            try {
+                $passwordHash = null;
+                if ($password !== '') {
+                    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+                }
+
+                $updates = [
+                    'usuario' => $usuario,
+                    'correo' => $correo,
+                    'nombre' => $nombre,
+                ];
+                if ($avatarUrl !== null) {
+                    $updates['avatar_url'] = $avatarUrl;
+                }
+                if ($passwordHash !== null) {
+                    $updates['password_hash'] = $passwordHash;
+                }
+
+                $setParts = [];
+                $params = [];
+                foreach ($updates as $column => $value) {
+                    $setParts[] = "$column = ?";
+                    $params[] = $value;
+                }
+                $params[] = $adminActual['id'];
+
+                $sql = 'UPDATE usuarios_admin SET ' . implode(', ', $setParts) . ' WHERE id = ?';
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute($params);
+
+                if ($usuario !== ($adminActual['usuario'] ?? '')) {
+                    $sensitiveChanged = true;
+                }
+                if ($correo !== ($adminActual['correo'] ?? '')) {
+                    $sensitiveChanged = true;
+                }
+                if ($password !== '') {
+                    $sensitiveChanged = true;
+                }
+                if ($avatarUrl !== null) {
+                    $sensitiveChanged = true;
+                }
+
+                if ($sensitiveChanged) {
+                    $token = createAdminSecurityAlertToken($pdo, $adminActual['id']);
+                    $alertLink = sprintf('%s/admin/security_alert.php?token=%s', rtrim((isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'], '/'), urlencode($token));
+                    $emailHtml = buildAdminProfileAlertEmailHtml([
+                        'nombre' => $nombre,
+                        'usuario' => $usuario,
+                        'correo' => $correo,
+                    ], $alertLink);
+
+                    $recipients = [$correo];
+                    $oldCorreo = $adminActual['correo'] ?? '';
+                    if ($oldCorreo && $oldCorreo !== $correo) {
+                        $recipients[] = $oldCorreo;
+                    }
+                    foreach (array_unique($recipients) as $recipient) {
+                        sendPlatformMail($recipient, 'Alerta de seguridad en tu cuenta de administrador', $emailHtml, null, [], getDefaultSmtpConfig());
+                    }
+                }
+
+                $mensaje = 'Perfil actualizado correctamente.';
+                if ($sensitiveChanged) {
+                    $mensaje .= ' Se ha enviado una alerta de seguridad a tu correo.';
+                }
+                if ($adminActual['id']) {
+                    $_SESSION['admin_nombre'] = $nombre;
+                }
+                header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=perfil');
+                exit;
+            } catch (Throwable $e) {
+                $error = 'Error al actualizar el perfil: ' . $e->getMessage();
+            }
+        }
+    } elseif ($_POST['accion'] === 'send_test_email') {
+        if (!$puedeGestionarConfiguracion) {
+            $error = 'No tienes permisos para ejecutar pruebas SMTP.';
+        }
+
+        $testEmail = trim($_POST['test_email'] ?? '');
+        $testName = trim($_POST['test_name'] ?? '') ?: 'SmPro';
+
+        if ($error === '' && $testEmail === '') {
+            $error = 'Ingresa un correo de prueba.';
+        } elseif ($error === '' && !filter_var($testEmail, FILTER_VALIDATE_EMAIL)) {
+            $error = 'El correo de prueba no es válido.';
+        }
+
+        if ($error === '') {
+            try {
+                $html = buildBaseEmailLayout(
+                    'Prueba SMTP SmPro',
+                    'Verificación de configuración SMTP',
+                    "<p>Hola <strong>" . htmlspecialchars($testName) . "</strong>,</p><p>Este correo se envía como prueba de configuración SMTP del panel de SmPro.</p>"
+                );
+                $result = sendPlatformMail($testEmail, 'Prueba SMTP SmPro', $html, null, [], $smtpConfig);
+                if (!empty($result['success'])) {
+                    $mensaje = 'Correo de prueba enviado correctamente a ' . $testEmail . '.';
+                    header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=config');
+                    exit;
+                }
+                $error = 'No se pudo enviar el correo de prueba: ' . ($result['error'] ?? 'Error desconocido');
+            } catch (Throwable $e) {
+                $error = 'Error al enviar prueba SMTP: ' . $e->getMessage();
+            }
+        }
+    } elseif ($_POST['accion'] === 'run_automation_now') {
+        if (!$puedeGestionarConfiguracion) {
+            $error = 'No tienes permisos para ejecutar automatizaciones.';
+        }
+
+        if ($error === '') {
+            try {
+                $result = runAutomations($pdo, $adminActual['id'] ?? null, $smtpConfig);
+                $confirmationsSent = (int) ($result['confirmations']['sent'] ?? 0);
+                $remindersQueued = (int) ($result['reminders']['queued'] ?? 0);
+                $mensaje = sprintf(
+                    'Automatizaciones ejecutadas. Correos enviados: %d. Recordatorios en cola: %d.',
+                    $confirmationsSent,
+                    $remindersQueued
+                );
+                header('Location: index.php?msg=' . urlencode($mensaje) . '&tab=config');
+                exit;
+            } catch (Throwable $e) {
+                $error = 'Error al ejecutar automatizaciones: ' . $e->getMessage();
             }
         }
     } elseif ($_POST['accion'] === 'toggle_admin_activo' && !empty($_POST['adminId'])) {
@@ -1775,7 +2066,8 @@ if (isset($_GET['generar_aleatorio'])) {
     <div class="container">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h1><i class="fas fa-tags text-success"></i> Administración de Códigos</h1>
-            <div>
+            <div class="d-flex align-items-center gap-3">
+                <img src="<?= getAdminAvatarUrl($adminActual ?? []) ?>" alt="Avatar" width="40" height="40" class="rounded-circle border border-2 border-light shadow-sm">
                 <span class="me-3">Bienvenido, <?= htmlspecialchars($_SESSION['admin_nombre']) ?></span>
                 <a href="logout.php" class="btn btn-outline-danger btn-sm"><i class="fas fa-sign-out-alt"></i> Salir</a>
             </div>
@@ -1797,12 +2089,9 @@ if (isset($_GET['generar_aleatorio'])) {
         <?php
         // Obtener pestaña activa desde URL o hash
         $tabActiva = isset($_GET['tab']) ? (string) $_GET['tab'] : (isset($_GET['msg']) ? 'codigos' : '');
-        $tabsPermitidas = ['codigos', 'socios', 'cursos', 'registros', ''];
+        $tabsPermitidas = ['codigos', 'socios', 'cursos', 'registros', 'perfil', 'config', ''];
         if ($puedeGestionarAdmins) {
             $tabsPermitidas[] = 'admin';
-        }
-        if ($puedeGestionarConfiguracion) {
-            $tabsPermitidas[] = 'config';
         }
         if (!in_array($tabActiva, $tabsPermitidas, true)) {
             $tabActiva = 'codigos';
@@ -1819,16 +2108,17 @@ if (isset($_GET['generar_aleatorio'])) {
             <li class="nav-item" role="presentation">
                 <button class="nav-link <?= ($tabActiva === 'cursos') ? 'active' : '' ?>" id="cursos-tab" data-bs-toggle="tab" data-bs-target="#cursos" type="button" role="tab">Cursos</button>
             </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= ($tabActiva === 'perfil') ? 'active' : '' ?>" id="perfil-tab" data-bs-toggle="tab" data-bs-target="#perfil" type="button" role="tab">Perfil</button>
+            </li>
             <?php if ($puedeGestionarAdmins): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link <?= ($tabActiva === 'admin') ? 'active' : '' ?>" id="admin-tab" data-bs-toggle="tab" data-bs-target="#administradores" type="button" role="tab">Crear Administradores</button>
             </li>
             <?php endif; ?>
-            <?php if ($puedeGestionarConfiguracion): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link <?= ($tabActiva === 'config') ? 'active' : '' ?>" id="config-tab" data-bs-toggle="tab" data-bs-target="#configuracion" type="button" role="tab">Contenido / Correos</button>
             </li>
-            <?php endif; ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link <?= ($tabActiva === 'registros') ? 'active' : '' ?>" id="registros-tab" data-bs-toggle="tab" data-bs-target="#registros" type="button" role="tab">Registros</button>
             </li>
@@ -1844,15 +2134,16 @@ if (isset($_GET['generar_aleatorio'])) {
             <!-- Pestaña Cursos -->
             <?php include __DIR__ . '/tabs/tab-cursos.php'; ?>
 
+            <!-- Pestaña Perfil -->
+            <?php include __DIR__ . '/tabs/tab-profile.php'; ?>
+
             <!-- Pestaña Administradores -->
             <?php if ($puedeGestionarAdmins): ?>
                 <?php include __DIR__ . '/tabs/tab-admin.php'; ?>
             <?php endif; ?>
 
             <!-- Pestaña Contenido / Correos -->
-            <?php if ($puedeGestionarConfiguracion): ?>
-                <?php include __DIR__ . '/tabs/tab-config.php'; ?>
-            <?php endif; ?>
+            <?php include __DIR__ . '/tabs/tab-config.php'; ?>
 
             <!-- Pestaña Registros -->
             <?php include __DIR__ . '/tabs/tab-registros.php'; ?>
@@ -2073,7 +2364,15 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('cursoPrecio').value = curso.precio !== null && curso.precio !== undefined ? curso.precio : '';
             document.getElementById('cursoStripeLink').value = curso.stripe_link || '';
             document.getElementById('cursoActivoCheck').checked = curso.activo == 1;
-            actualizarPreviewIconoCurso(curso.icono || 'fa-book');
+            document.getElementById('cursoImagenActual').value = curso.imagen_archivo || '';
+            
+            // Mostrar preview de imagen si existe
+            if (curso.imagen_url) {
+                const previewDiv = document.getElementById('imagenPreview');
+                const previewImg = document.getElementById('imagenPreviewImg');
+                previewImg.src = curso.imagen_url;
+                previewDiv.style.display = 'block';
+            }
             
             toggleIconoCurso();
             document.getElementById('cursoNombre').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2085,24 +2384,32 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('cursoActivoCheck').checked = true;
             document.getElementById('cursoPrecio').value = '';
             document.getElementById('cursoStripeLink').value = '';
-            actualizarPreviewIconoCurso('fa-book');
-            const filtroIcono = document.getElementById('cursoIconoFiltro');
-            if (filtroIcono) {
-                filtroIcono.value = '';
-                filtrarIconosCurso();
-            }
-            toggleSelectorIconosCurso(false);
+            document.getElementById('cursoImagenActual').value = '';
+            document.getElementById('imagenPreview').style.display = 'none';
             toggleIconoCurso();
+        }
+
+        function previewImagenCurso(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const previewDiv = document.getElementById('imagenPreview');
+                    const previewImg = document.getElementById('imagenPreviewImg');
+                    previewImg.src = e.target.result;
+                    previewDiv.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
         }
 
         function toggleIconoCurso() {
             const tipo = document.getElementById('cursoTipo').value;
-            const iconoSection = document.getElementById('iconoSection');
             const precioSection = document.getElementById('cursoPrecioSection');
             const stripeSection = document.getElementById('cursoStripeSection');
-            if (iconoSection) {
-                iconoSection.style.display = tipo === '2' ? 'none' : 'block';
-            }
+            
+            // La sección de imagen SIEMPRE está visible (cambio de requerimiento)
+            
             if (precioSection) {
                 precioSection.style.display = tipo === '1' ? 'block' : 'none';
             }
@@ -2185,10 +2492,13 @@ if (isset($_GET['generar_aleatorio'])) {
             }
             document.getElementById('adminId').value = admin.id;
             document.getElementById('adminUsuario').value = admin.usuario;
+            document.getElementById('adminCorreo').value = admin.correo || '';
             document.getElementById('adminNombre').value = admin.nombre || '';
             document.getElementById('adminPassword').value = '';
+            document.getElementById('adminConfirmPassword').value = '';
             const adminActivoCheck = document.getElementById('adminActivoCheck');
             const adminRoleBadge = document.getElementById('adminRoleBadge');
+            const generarPasswordCheck = document.getElementById('generarPasswordCheck');
             if (adminActivoCheck) {
                 adminActivoCheck.checked = admin.id == 1 ? true : admin.activo == 1;
                 adminActivoCheck.disabled = admin.id == 1;
@@ -2197,6 +2507,10 @@ if (isset($_GET['generar_aleatorio'])) {
                 adminRoleBadge.textContent = admin.id == 1
                     ? 'Administrador principal fijo (ID 1)'
                     : 'Administrador secundario';
+            }
+            if (generarPasswordCheck) {
+                generarPasswordCheck.checked = false;
+                toggleRandomPassword();
             }
             document.getElementById('requiredPassword').textContent = '';
             document.getElementById('adminPassword').removeAttribute('required');
@@ -2208,6 +2522,7 @@ if (isset($_GET['generar_aleatorio'])) {
             document.getElementById('formAdmin').reset();
             const adminActivoCheck = document.getElementById('adminActivoCheck');
             const adminRoleBadge = document.getElementById('adminRoleBadge');
+            const generarPasswordCheck = document.getElementById('generarPasswordCheck');
             if (adminActivoCheck) {
                 adminActivoCheck.checked = true;
                 adminActivoCheck.disabled = false;
@@ -2215,8 +2530,30 @@ if (isset($_GET['generar_aleatorio'])) {
             if (adminRoleBadge) {
                 adminRoleBadge.textContent = 'Se creará como administrador secundario';
             }
+            if (generarPasswordCheck) {
+                generarPasswordCheck.checked = false;
+            }
             document.getElementById('requiredPassword').textContent = '*';
             document.getElementById('adminPassword').setAttribute('required', 'required');
+            toggleRandomPassword();
+        }
+
+        function toggleRandomPassword() {
+            const generarPasswordCheck = document.getElementById('generarPasswordCheck');
+            const adminPassword = document.getElementById('adminPassword');
+            const adminConfirmPassword = document.getElementById('adminConfirmPassword');
+            const requiredPassword = document.getElementById('requiredPassword');
+
+            if (generarPasswordCheck && generarPasswordCheck.checked) {
+                adminPassword.value = '';
+                adminConfirmPassword.value = '';
+                adminPassword.removeAttribute('required');
+                adminConfirmPassword.removeAttribute('required');
+                requiredPassword.textContent = '';
+            } else {
+                adminPassword.setAttribute('required', 'required');
+                requiredPassword.textContent = '*';
+            }
         }
 
         // Actualizar previsualización del icono mientras se escribe

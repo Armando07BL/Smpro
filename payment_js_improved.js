@@ -177,13 +177,19 @@ function renderizarCursosEnDOM() {
         cursosDisponibles.normales.forEach((curso) => {
             const column = document.createElement("div");
             column.className = "col-12 col-lg-6 p-2";
+            
+            // Determinar qué mostrar: imagen o icono de fallback
+            let imagenHTML = '';
+            if (curso.imagen_url) {
+                imagenHTML = `<img src="${curso.imagen_url}" alt="${curso.nombre}" style="width: 100%; height: 200px; object-fit: cover; border-radius: 8px; margin-bottom: 15px;">`;
+            } else {
+                imagenHTML = `<div class="curso-icon-circle" style="margin-bottom: 15px;"><i class="fas ${curso.icono || "fa-book"}"></i></div>`;
+            }
+            
             column.innerHTML = `
                 <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
-                    <span class="price-badge" style="background: linear-gradient(135deg, #8a8a8a 0%, #000000 100%);">Precio especial</span>
                     <div class="card-body text-center">
-                        <div class="curso-icon-circle">
-                            <i class="fas ${curso.icono || "fa-book"}"></i>
-                        </div>
+                        ${imagenHTML}
                         <h4 class="card-title mb-3">${curso.nombre}</h4>
                         <p>${curso.descripcion || "Curso especializado"}</p>
                         <ul class="list-unstyled text-start mt-3">
@@ -207,14 +213,20 @@ function renderizarCursosEnDOM() {
             const column = document.createElement("div");
             column.className = "col-12 p-2";
 
+            // Determinar qué mostrar: imagen o icono de fallback
+            let imagenHTML = '';
+            if (curso.imagen_url) {
+                imagenHTML = `<img src="${curso.imagen_url}" alt="${curso.nombre}" style="width: 100%; height: 150px; object-fit: cover; border-radius: 8px;">`;
+            } else {
+                imagenHTML = `<div class="curso-icon-circle"><i class="fas ${curso.icono || "fa-book"}"></i></div>`;
+            }
+
             column.innerHTML = `
                 <div class="card curso-card h-100 rounded-3 p-4 border-0 shadow">
                     <div class="card-body">
                         <div class="row align-items-center">
                             <div class="col-md-2 text-center">
-                                <div class="curso-icon-circle">
-                                    <i class="fas ${curso.icono || "fa-book"}"></i>
-                                </div>
+                                ${imagenHTML}
                             </div>
                             <div class="col-md-10">
                                 <h4 class="card-title mb-3">${curso.nombre}</h4>
@@ -393,7 +405,7 @@ function reiniciarCodigo() {
     if (codigoInput) codigoInput.value = "";
 }
 
-function actualizarEtiquetaCodigo(selectValue) {
+function actualizarEtiquetaCodigo(selectValue, mostrar = false) {
     const group = document.getElementById("codigoSocioGroup");
     const label = document.getElementById("codigoSocioLabel");
 
@@ -401,13 +413,55 @@ function actualizarEtiquetaCodigo(selectValue) {
         return;
     }
 
-    if (selectValue && selectValue !== "directo") {
-        label.textContent = `Ingresa el codigo de socio para ${selectValue} (opcional).`;
+    if (mostrar && selectValue && selectValue !== "directo") {
+        label.textContent = `Ingresa el código de socio para ${selectValue}.`;
         group.classList.remove("d-none");
     } else {
-        label.textContent = "Selecciona un socio comercial para habilitar el codigo de socio.";
         group.classList.add("d-none");
     }
+}
+
+function comprobarCodigoSocioDisponible() {
+    const select = document.getElementById("socioComercialSelect");
+    if (!select) {
+        return;
+    }
+
+    const socioSeleccionado = select.value;
+    const datoCurso = obtenerCursoPorNombre(cursoActual);
+    const nivelSeleccionado = datoCurso && cursoActual.startsWith(`${datoCurso.nombre} - `)
+        ? cursoActual.slice(datoCurso.nombre.length + 3)
+        : (datoCurso && datoCurso.nivelSeleccionado ? datoCurso.nivelSeleccionado : null);
+
+    if (!socioSeleccionado || socioSeleccionado === "directo") {
+        reiniciarCodigo();
+        actualizarEtiquetaCodigo(socioSeleccionado, false);
+        return;
+    }
+
+    fetch("obtener_codigo_disponible.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            socio: socioSeleccionado,
+            curso: cursoActual,
+            nivel: nivelSeleccionado
+        })
+    })
+        .then((response) => response.json())
+        .then((data) => {
+            if (data.status === "success" && data.hay_codigo) {
+                reiniciarCodigo();
+                actualizarEtiquetaCodigo(socioSeleccionado, true);
+            } else {
+                reiniciarCodigo();
+                actualizarEtiquetaCodigo(socioSeleccionado, false);
+            }
+        })
+        .catch(() => {
+            reiniciarCodigo();
+            actualizarEtiquetaCodigo(socioSeleccionado, false);
+        });
 }
 
 function poblarSelectSocios(datoCurso, nivelSeleccionado = null) {
@@ -423,10 +477,11 @@ function poblarSelectSocios(datoCurso, nivelSeleccionado = null) {
     select.disabled = false;
     select.innerHTML = "";
 
+    let tieneSocios = socios.length > 0;
     if (precioDirecto !== null) {
         const optionDirecto = document.createElement("option");
         optionDirecto.value = "directo";
-        optionDirecto.textContent = "Seleccione un socio";
+        optionDirecto.textContent = "Compra directa";
         select.appendChild(optionDirecto);
     }
 
@@ -437,10 +492,17 @@ function poblarSelectSocios(datoCurso, nivelSeleccionado = null) {
         select.appendChild(option);
     });
 
-    if (!socios.length && precioDirecto !== null) {
+    if (!tieneSocios && precioDirecto !== null) {
         if (wrapper) wrapper.style.display = "none";
         select.value = "directo";
-        actualizarEtiquetaCodigo("");
+        actualizarEtiquetaCodigo("", false);
+        return;
+    }
+
+    if (!tieneSocios && precioDirecto === null) {
+        if (wrapper) wrapper.style.display = "none";
+        select.value = "";
+        actualizarEtiquetaCodigo("", false);
         return;
     }
 
@@ -452,7 +514,8 @@ function poblarSelectSocios(datoCurso, nivelSeleccionado = null) {
         select.value = socios[0].nombre;
     }
 
-    actualizarEtiquetaCodigo(select.value);
+    actualizarEtiquetaCodigo(select.value, false);
+    comprobarCodigoSocioDisponible();
 }
 
 function actualizarPrecioPorSocio() {
@@ -463,6 +526,7 @@ function actualizarPrecioPorSocio() {
     const nivelSeleccionado = datoCurso && cursoActual.startsWith(`${datoCurso.nombre} - `)
         ? cursoActual.slice(datoCurso.nombre.length + 3)
         : (datoCurso && datoCurso.nivelSeleccionado ? datoCurso.nivelSeleccionado : null);
+    const precioDirecto = obtenerPrecioDirecto(datoCurso, nivelSeleccionado);
 
     if (!select || !precioTotal || !btnConfirmar) {
         return;
@@ -472,28 +536,36 @@ function actualizarPrecioPorSocio() {
         reiniciarCodigo();
     }
 
+    if (!usandoCodigoValido && precioDirecto !== null && (!select.value || select.value === "directo")) {
+        precioActual = precioDirecto;
+        precioTotal.textContent = formatearMoneda(precioActual);
+        btnConfirmar.disabled = false;
+        actualizarEtiquetaCodigo(select.value, false);
+        return;
+    }
+
     if (!usandoCodigoValido && (!select.value || select.value === "directo")) {
         precioTotal.textContent = "Elige al Socio para el precio";
         btnConfirmar.disabled = true;
-        actualizarEtiquetaCodigo(select.value);
+        actualizarEtiquetaCodigo(select.value, false);
         return;
     }
 
     const precio = usandoCodigoValido && datosCodigoValidado
         ? Number(datosCodigoValidado.precio)
-        : obtenerPrecioDirecto(datoCurso, nivelSeleccionado);
+        : precioDirecto;
 
     if (precio === null) {
         precioTotal.textContent = "Precio no disponible";
         btnConfirmar.disabled = true;
-        actualizarEtiquetaCodigo(select.value);
+        actualizarEtiquetaCodigo(select.value, false);
         return;
     }
 
     precioActual = Number(precio);
     precioTotal.textContent = formatearMoneda(precioActual);
     btnConfirmar.disabled = false;
-    actualizarEtiquetaCodigo(select.value);
+    actualizarEtiquetaCodigo(select.value, false);
 }
 
 function abrirModalPago(curso, datoCurso = null) {
@@ -710,7 +782,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const selectSocio = document.getElementById("socioComercialSelect");
     if (selectSocio) {
-        selectSocio.addEventListener("change", actualizarPrecioPorSocio);
+        selectSocio.addEventListener("change", () => {
+            actualizarPrecioPorSocio();
+            comprobarCodigoSocioDisponible();
+        });
     }
 
     cargarConfiguracionSitio();

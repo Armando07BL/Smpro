@@ -171,9 +171,16 @@ function ensurePlatformTables(PDO $pdo)
     addColumnIfMissing($pdo, 'usuarios_admin', 'can_manage_settings', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER can_manage_admins');
     addColumnIfMissing($pdo, 'usuarios_admin', 'can_delete_records', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER can_manage_settings');
     addColumnIfMissing($pdo, 'usuarios_admin', 'can_manage_reports', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER can_delete_records');
+    addColumnIfMissing($pdo, 'usuarios_admin', 'correo', 'VARCHAR(190) NULL AFTER nombre');
+    addColumnIfMissing($pdo, 'usuarios_admin', 'avatar_url', 'VARCHAR(500) NULL AFTER correo');
+    addColumnIfMissing($pdo, 'usuarios_admin', 'is_blocked', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER activo');
     addColumnIfMissing($pdo, 'usuarios_admin', 'created_at', 'TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP AFTER can_manage_reports');
     addColumnIfMissing($pdo, 'usuarios_admin', 'updated_at', 'TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at');
     addColumnIfMissing($pdo, 'usuarios_admin', 'last_login_at', 'DATETIME NULL AFTER updated_at');
+    addColumnIfMissing($pdo, 'usuarios_admin', 'password_reset_token', 'VARCHAR(255) NULL AFTER last_login_at');
+    addColumnIfMissing($pdo, 'usuarios_admin', 'password_reset_expires_at', 'DATETIME NULL AFTER password_reset_token');
+    addColumnIfMissing($pdo, 'usuarios_admin', 'security_alert_token', 'VARCHAR(255) NULL AFTER password_reset_expires_at');
+    addColumnIfMissing($pdo, 'usuarios_admin', 'security_alert_expires_at', 'DATETIME NULL AFTER security_alert_token');
 
     addColumnIfMissing($pdo, 'site_events', 'course_id', 'INT NULL AFTER title');
     addColumnIfMissing($pdo, 'site_events', 'level_id', 'INT NULL AFTER course_id');
@@ -185,10 +192,17 @@ function ensurePlatformTables(PDO $pdo)
     addColumnIfMissing($pdo, 'site_events', 'hours_per_section', 'DECIMAL(10,2) NULL AFTER section_count');
     addColumnIfMissing($pdo, 'site_events', 'schedule_distribution', 'TEXT NULL AFTER hours_per_section');
     addColumnIfMissing($pdo, 'site_events', 'internal_notes', 'TEXT NULL AFTER schedule_distribution');
+    addColumnIfMissing($pdo, 'cursos', 'moodle_course_id', 'INT NULL AFTER stripe_link');
+    addColumnIfMissing($pdo, 'course_registrations', 'moodle_user_id', 'INT NULL AFTER confirmation_sent_by');
 
     addIndexIfMissing($pdo, 'site_events', 'idx_site_events_course', 'INDEX idx_site_events_course (course_id, level_id, event_date)');
     addIndexIfMissing($pdo, 'site_events', 'idx_site_events_level', 'INDEX idx_site_events_level (level_id)');
     addIndexIfMissing($pdo, 'usuarios_admin', 'idx_usuarios_admin_role', 'INDEX idx_usuarios_admin_role (role_id)');
+    addIndexIfMissing($pdo, 'usuarios_admin', 'idx_usuarios_admin_correo', 'INDEX idx_usuarios_admin_correo (correo)');
+    addIndexIfMissing($pdo, 'usuarios_admin', 'idx_usuarios_admin_password_reset_token', 'INDEX idx_usuarios_admin_password_reset_token (password_reset_token)');
+    addIndexIfMissing($pdo, 'usuarios_admin', 'idx_usuarios_admin_security_alert_token', 'INDEX idx_usuarios_admin_security_alert_token (security_alert_token)');
+    addIndexIfMissing($pdo, 'cursos', 'idx_cursos_moodle_course_id', 'INDEX idx_cursos_moodle_course_id (moodle_course_id)');
+    addIndexIfMissing($pdo, 'course_registrations', 'idx_course_regs_moodle_user_id', 'INDEX idx_course_regs_moodle_user_id (moodle_user_id)');
     addIndexIfMissing($pdo, 'masterclass_registrations', 'idx_master_reg_attended', 'INDEX idx_master_reg_attended (attended)');
     addIndexIfMissing($pdo, 'masterclass_history', 'idx_masterclass_created_by', 'INDEX idx_masterclass_created_by (created_by)');
     addIndexIfMissing($pdo, 'masterclass_registrations', 'idx_master_reg_certificate_sent_by', 'INDEX idx_master_reg_certificate_sent_by (certificate_sent_by)');
@@ -321,6 +335,543 @@ function getAdminUserWithPermissions(PDO $pdo, $adminId)
     }
 
     return $admin;
+}
+
+function findAdminByEmailOrUsername(PDO $pdo, $identifier)
+{
+    ensurePlatformTables($pdo);
+    $stmt = $pdo->prepare("SELECT * FROM usuarios_admin WHERE (usuario = ? OR correo = ?) LIMIT 1");
+    $stmt->execute([$identifier, $identifier]);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+}
+
+function generateRandomPassword($length = 10)
+{
+    $chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_';
+    $password = '';
+    $max = strlen($chars) - 1;
+    for ($i = 0; $i < $length; $i++) {
+        $password .= $chars[random_int(0, $max)];
+    }
+    return $password;
+}
+
+function createAdminResetToken(PDO $pdo, $adminId, $expiresInMinutes = 1440)
+{
+    $token = bin2hex(random_bytes(24));
+    $expiresAt = (new DateTimeImmutable())->modify("+{$expiresInMinutes} minutes")->format('Y-m-d H:i:s');
+    $stmt = $pdo->prepare("UPDATE usuarios_admin SET password_reset_token = ?, password_reset_expires_at = ? WHERE id = ?");
+    $stmt->execute([$token, $expiresAt, $adminId]);
+    return $token;
+}
+
+function createAdminSecurityAlertToken(PDO $pdo, $adminId, $expiresInMinutes = 1440)
+{
+    $token = bin2hex(random_bytes(24));
+    $expiresAt = (new DateTimeImmutable())->modify("+{$expiresInMinutes} minutes")->format('Y-m-d H:i:s');
+    $stmt = $pdo->prepare("UPDATE usuarios_admin SET security_alert_token = ?, security_alert_expires_at = ? WHERE id = ?");
+    $stmt->execute([$token, $expiresAt, $adminId]);
+    return $token;
+}
+
+function getAdminAvatarUrl(array $admin)
+{
+    $path = DEFAULT_ADMIN_AVATAR;
+    if (!empty($admin['avatar_url'])) {
+        $path = $admin['avatar_url'];
+    }
+
+    if (!preg_match('#^(https?://|/)#', $path)) {
+        // Normalizar rutas relativas a la raíz del sitio.
+        $path = '/' . ltrim($path, '/');
+    }
+
+    return htmlspecialchars($path);
+}
+
+function storeAdminAvatar(array $file)
+{
+    if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name']) || !empty($file['error'])) {
+        return null;
+    }
+
+    $allowed = ['jpg', 'jpeg', 'png', 'webp', 'svg'];
+    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, $allowed, true)) {
+        throw new RuntimeException('El avatar debe ser JPG, PNG, WEBP o SVG.');
+    }
+
+    $destinationDir = __DIR__ . '/../img/admin_avatars';
+    if (!is_dir($destinationDir)) {
+        mkdir($destinationDir, 0755, true);
+    }
+
+    $fileName = 'admin_avatar_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+    $targetPath = $destinationDir . '/' . $fileName;
+    if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
+        throw new RuntimeException('No se pudo guardar el avatar.');
+    }
+
+    return '/img/admin_avatars/' . $fileName;
+}
+
+/**
+ * Almacena la imagen de un curso
+ * @param array $file Archivo subido ($_FILES)
+ * @return array ['success' => true/false, 'filename' => 'nombre_archivo', 'url' => '/img/curso_images/...']
+ */
+function storeCoursImage(array $file)
+{
+    if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name']) || !empty($file['error'])) {
+        return ['success' => false, 'error' => 'Archivo no válido o no subido'];
+    }
+
+    $allowed = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, $allowed, true)) {
+        return ['success' => false, 'error' => 'Formato no permitido. Use JPG, PNG, WEBP o GIF'];
+    }
+
+    // Validar tamaño máximo (5MB)
+    if ($file['size'] > 5 * 1024 * 1024) {
+        return ['success' => false, 'error' => 'El archivo excede 5MB'];
+    }
+
+    $destinationDir = __DIR__ . '/../img/curso_images';
+    if (!is_dir($destinationDir)) {
+        mkdir($destinationDir, 0755, true);
+    }
+
+    $fileName = 'curso_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+    $targetPath = $destinationDir . '/' . $fileName;
+    
+    if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
+        return ['success' => false, 'error' => 'No se pudo guardar la imagen'];
+    }
+
+    return [
+        'success' => true,
+        'filename' => $fileName,
+        'url' => '/img/curso_images/' . $fileName
+    ];
+}
+
+function callMoodleApi(string $function, array $params = [])
+{
+    if (!defined('MOODLE_SITE_URL') || !defined('MOODLE_API_TOKEN') || MOODLE_API_TOKEN === '') {
+        return ['success' => false, 'error' => 'Moodle token no configurado'];
+    }
+
+    $baseUrl = rtrim(MOODLE_SITE_URL, '/') . MOODLE_API_PATH;
+    $params = array_merge($params, [
+        'wstoken' => MOODLE_API_TOKEN,
+        'moodlewsrestformat' => 'json',
+        'wsfunction' => $function,
+    ]);
+
+    $curl = curl_init();
+    curl_setopt($curl, CURLOPT_URL, $baseUrl);
+    curl_setopt($curl, CURLOPT_POST, true);
+    curl_setopt($curl, CURLOPT_POSTFIELDS, $params);
+    curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, false);
+    $response = curl_exec($curl);
+    $error = curl_error($curl);
+    curl_close($curl);
+
+    if ($response === false) {
+        return ['success' => false, 'error' => 'Error de CURL: ' . $error];
+    }
+
+    $decoded = json_decode($response, true);
+    if ($decoded === null) {
+        return ['success' => false, 'error' => 'Respuesta Moodle inválida: ' . $response];
+    }
+
+    if (isset($decoded['exception'])) {
+        return ['success' => false, 'error' => $decoded['message'] . ' - ' . ($decoded['debuginfo'] ?? '')];
+    }
+
+    return ['success' => true, 'data' => $decoded];
+}
+
+function syncCourseToMoodle(PDO $pdo, $courseId)
+{
+    $courseId = (int) $courseId;
+    if ($courseId <= 0) {
+        return ['success' => false, 'error' => 'Curso inválido'];
+    }
+
+    $stmt = $pdo->prepare("SELECT id, nombre, descripcion, id_tipo, precio, stripe_link, moodle_course_id FROM cursos WHERE id = ? LIMIT 1");
+    $stmt->execute([$courseId]);
+    $course = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$course) {
+        return ['success' => false, 'error' => 'Curso no encontrado'];
+    }
+
+    $summary = trim($course['descripcion'] ?? '') ?: 'Curso creado desde SmPro';
+    $shortname = preg_replace('/[^A-Za-z0-9_-]+/', '-', strtolower($course['nombre']));
+    if (strlen($shortname) > 50) {
+        $shortname = substr($shortname, 0, 50);
+    }
+
+    $payload = [
+        'courses[0][fullname]' => $course['nombre'],
+        'courses[0][shortname]' => $shortname . '-' . $course['id'],
+        'courses[0][categoryid]' => MOODLE_COURSE_CATEGORY_ID,
+        'courses[0][summary]' => $summary,
+        'courses[0][summaryformat]' => 1,
+        'courses[0][visible]' => 1,
+        'courses[0][idnumber]' => 'smpro_' . $course['id'],
+    ];
+
+    if (!empty($course['moodle_course_id'])) {
+        $payload['courses[0][id]'] = $course['moodle_course_id'];
+        $result = callMoodleApi('core_course_update_courses', $payload);
+    } else {
+        $result = callMoodleApi('core_course_create_courses', $payload);
+    }
+
+    if (!$result['success']) {
+        return $result;
+    }
+
+    $data = $result['data'];
+    if (isset($data[0]['id'])) {
+        $moodleId = (int) $data[0]['id'];
+    } elseif (isset($data['id'])) {
+        $moodleId = (int) $data['id'];
+    } else {
+        return ['success' => false, 'error' => 'No se recibió ID de Moodle'];
+    }
+
+    $stmtUpdate = $pdo->prepare('UPDATE cursos SET moodle_course_id = ? WHERE id = ?');
+    $stmtUpdate->execute([$moodleId, $courseId]);
+    return ['success' => true, 'data' => ['moodle_course_id' => $moodleId]];
+}
+
+/**
+ * Sincroniza un curso por nivel a Moodle
+ * Crea 3 cursos en Moodle (Básico, Intermedio, Avanzado) para el mismo curso
+ * @param PDO $pdo Conexión PDO
+ * @param int $courseId ID del curso en SmPro (debe ser tipo "por_nivel")
+ * @return array ['success' => true/false, 'data' => [...], 'error' => '...']
+ */
+function syncCourseByLevelToMoodle(PDO $pdo, $courseId)
+{
+    $courseId = (int) $courseId;
+    if ($courseId <= 0) {
+        return ['success' => false, 'error' => 'Curso inválido'];
+    }
+
+    // Obtener el curso
+    $stmt = $pdo->prepare("SELECT id, nombre, descripcion, id_tipo FROM cursos WHERE id = ? LIMIT 1");
+    $stmt->execute([$courseId]);
+    $course = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$course || $course['id_tipo'] != 2) {
+        return ['success' => false, 'error' => 'Curso no encontrado o no es tipo "por nivel"'];
+    }
+
+    // Obtener los precios por nivel (que incluyen los niveles disponibles)
+    $stmt = $pdo->prepare("
+        SELECT cn.id_nivel, cn.moodle_course_id, n.nombre as nivel_nombre
+        FROM curso_nivel cn
+        JOIN niveles n ON n.id = cn.id_nivel
+        WHERE cn.id_curso = ?
+        ORDER BY n.orden ASC
+    ");
+    $stmt->execute([$courseId]);
+    $nivelRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if (empty($nivelRows)) {
+        return ['success' => false, 'error' => 'No hay niveles configurados para este curso'];
+    }
+
+    $moodleIds = [];
+    $summary = trim($course['descripcion'] ?? '') ?: 'Curso creado desde SmPro';
+    $shortname = preg_replace('/[^A-Za-z0-9_-]+/', '-', strtolower($course['nombre']));
+    if (strlen($shortname) > 40) {
+        $shortname = substr($shortname, 0, 40);
+    }
+
+    // Crear o actualizar un curso en Moodle por cada nivel
+    foreach ($nivelRows as $row) {
+        $nivelId = (int) $row['id_nivel'];
+        $nivelNombre = $row['nivel_nombre'];
+        $existingMoodleId = (int) ($row['moodle_course_id'] ?? 0);
+        
+        // Nombre del curso en Moodle: "Nombre del Curso - Nivel (ej: Ofimática - Básico)"
+        $fullCourseName = $course['nombre'] . ' - ' . $nivelNombre;
+        $courseShortname = $shortname . '-' . strtolower($nivelNombre) . '-' . $course['id'];
+        
+        $payload = [
+            'courses[0][fullname]' => $fullCourseName,
+            'courses[0][shortname]' => $courseShortname,
+            'courses[0][categoryid]' => MOODLE_COURSE_CATEGORY_ID,
+            'courses[0][summary]' => $summary,
+            'courses[0][summaryformat]' => 1,
+            'courses[0][visible]' => 1,
+            'courses[0][idnumber]' => 'smpro_' . $courseId . '_' . $nivelId,
+        ];
+
+        if ($existingMoodleId > 0) {
+            $payload['courses[0][id]'] = $existingMoodleId;
+            $result = callMoodleApi('core_course_update_courses', $payload);
+        } else {
+            $result = callMoodleApi('core_course_create_courses', $payload);
+        }
+
+        if (!$result['success']) {
+            return ['success' => false, 'error' => 'Error al crear/actualizar curso nivel ' . $nivelNombre . ': ' . $result['error']];
+        }
+
+        $data = $result['data'];
+        if (isset($data[0]['id'])) {
+            $moodleId = (int) $data[0]['id'];
+        } elseif (isset($data['id'])) {
+            $moodleId = (int) $data['id'];
+        } else {
+            return ['success' => false, 'error' => 'No se recibió ID de Moodle para nivel ' . $nivelNombre];
+        }
+
+        // Guardar el ID de Moodle en curso_nivel
+        $stmtUpdateLevel = $pdo->prepare('UPDATE curso_nivel SET moodle_course_id = ? WHERE id_curso = ? AND id_nivel = ?');
+        $stmtUpdateLevel->execute([$moodleId, $courseId, $nivelId]);
+
+        $moodleIds[$nivelNombre] = $moodleId;
+    }
+
+    return [
+        'success' => true,
+        'data' => [
+            'curso_id' => $courseId,
+            'curso_nombre' => $course['nombre'],
+            'moodle_courses' => $moodleIds
+        ]
+    ];
+}
+
+/**
+ * Obtiene el ID de Moodle correcto para un registro de curso por nivel
+ * @param PDO $pdo Conexión PDO
+ * @param int $courseId ID del curso
+ * @param int|null $levelId ID del nivel (si aplica)
+ * @return int|null ID del curso en Moodle
+ */
+function getMoodleCourseIdForRegistration(PDO $pdo, $courseId, $levelId = null)
+{
+    $courseId = (int) $courseId;
+    $levelId = $levelId ? (int) $levelId : null;
+
+    // Primero obtener el tipo de curso
+    $stmt = $pdo->prepare("SELECT id_tipo FROM cursos WHERE id = ? LIMIT 1");
+    $stmt->execute([$courseId]);
+    $course = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$course) {
+        return null;
+    }
+
+    // Si es curso por nivel y hay level_id, buscar el moodle_course_id en curso_nivel
+    if ($course['id_tipo'] == 2 && $levelId) {
+        $stmt = $pdo->prepare("SELECT moodle_course_id FROM curso_nivel WHERE id_curso = ? AND id_nivel = ? LIMIT 1");
+        $stmt->execute([$courseId, $levelId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? (int) $row['moodle_course_id'] : null;
+    }
+
+    // Si es curso normal, usar el moodle_course_id del curso
+    if ($course['id_tipo'] == 1) {
+        $stmt = $pdo->prepare("SELECT moodle_course_id FROM cursos WHERE id = ? LIMIT 1");
+        $stmt->execute([$courseId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? (int) $row['moodle_course_id'] : null;
+    }
+
+    return null;
+}
+
+function findOrCreateMoodleUser(PDO $pdo, array $registration)
+{
+    if (MOODLE_API_TOKEN === '') {
+        return ['success' => false, 'error' => 'Moodle token no configurado'];
+    }
+
+    $nombre = trim((string) ($registration['nombre'] ?? ''));
+    $correo = trim((string) ($registration['correo'] ?? ''));
+    if ($correo === '' || !filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+        return ['success' => false, 'error' => 'Correo inválido para Moodle'];
+    }
+
+    $username = preg_replace('/[^A-Za-z0-9_.-]/', '_', $correo);
+    if (strlen($username) > 100) {
+        $username = substr($username, 0, 100);
+    }
+
+    $nameParts = preg_split('/\s+/', $nombre, 2, PREG_SPLIT_NO_EMPTY);
+    $firstname = $nameParts[0] ?? 'Estudiante';
+    $lastname = $nameParts[1] ?? 'SmPro';
+
+    $payload = [
+        'criteria[0][key]' => 'email',
+        'criteria[0][value]' => $correo,
+    ];
+    $searchResult = callMoodleApi('core_user_get_users', $payload);
+    if ($searchResult['success'] && !empty($searchResult['data']['users'][0]['id'])) {
+        return ['success' => true, 'moodle_user_id' => (int) $searchResult['data']['users'][0]['id']];
+    }
+
+    $password = generateRandomPassword(12);
+    $createPayload = [
+        'users[0][username]' => $username,
+        'users[0][password]' => $password,
+        'users[0][firstname]' => $firstname,
+        'users[0][lastname]' => $lastname,
+        'users[0][email]' => $correo,
+        'users[0][auth]' => 'manual',
+        'users[0][timezone]' => 'America/Mexico_City',
+        'users[0][emailstop]' => 0,
+        'users[0][preferences][0][type]' => 'auth_forcepasswordchange',
+        'users[0][preferences][0][value]' => 1,
+    ];
+
+    $createResult = callMoodleApi('core_user_create_users', $createPayload);
+    if (!$createResult['success']) {
+        return $createResult;
+    }
+    if (empty($createResult['data'][0]['id'])) {
+        return ['success' => false, 'error' => 'No se pudo crear usuario Moodle'];
+    }
+
+    return ['success' => true, 'moodle_user_id' => (int) $createResult['data'][0]['id'], 'password' => $password];
+}
+
+function enrollMoodleStudent(PDO $pdo, array $registration)
+{
+    if (MOODLE_API_TOKEN === '') {
+        return ['success' => false, 'error' => 'Moodle token no configurado'];
+    }
+
+    if (empty($registration['moodle_course_id']) || empty($registration['moodle_user_id'])) {
+        return ['success' => false, 'error' => 'No se tiene curso o usuario Moodle'];
+    }
+
+    $payload = [
+        'enrolments[0][roleid]' => 5,
+        'enrolments[0][userid]' => $registration['moodle_user_id'],
+        'enrolments[0][courseid]' => $registration['moodle_course_id'],
+    ];
+    $result = callMoodleApi('enrol_manual_enrol_users', $payload);
+    if (!$result['success']) {
+        return $result;
+    }
+
+    return ['success' => true];
+}
+
+function buildAdminPasswordResetEmailHtml(array $admin, $resetLink)
+{
+    $body = "<p>Hola <strong>" . htmlspecialchars($admin['nombre'] ?? $admin['usuario']) . "</strong>,</p>";
+    $body .= "<p>Tu cuenta de administrador en el dashboard ha sido creada o actualizada. Usa esta liga para establecer tu contraseña segura y activar el acceso:</p>";
+    $body .= "<p style='text-align:center;margin:24px 0;'><a href='" . htmlspecialchars($resetLink) . "' style='background:#0f172a;color:#ffffff;padding:14px 24px;text-decoration:none;border-radius:10px;display:inline-block;'>Establecer contraseña</a></p>";
+    $body .= "<p>Si no pediste este acceso, ignora este correo y contacta al administrador principal.</p>";
+    return buildBaseEmailLayout('Restablece tu contraseña de administrador', 'Usa esta liga para acceder al panel de SmPro', $body);
+}
+
+function buildAdminProfileAlertEmailHtml(array $admin, $alertLink)
+{
+    $body = "<p>Hola <strong>" . htmlspecialchars($admin['nombre'] ?? $admin['usuario']) . "</strong>,</p>";
+    $body .= "<p>Hemos detectado cambios en tu perfil de administrador. Si reconoces estos movimientos, no necesitas hacer nada.</p>";
+    $body .= "<p>Si NO los reconoces, usa la siguiente liga para bloquear el acceso y restablecer tu contraseña:</p>";
+    $body .= "<p style='text-align:center;margin:24px 0;'><a href='" . htmlspecialchars($alertLink) . "' style='background:#d9534f;color:#ffffff;padding:14px 24px;text-decoration:none;border-radius:10px;display:inline-block;'>Bloquear cuenta y cambiar contraseña</a></p>";
+    $body .= "<p>Una vez bloqueada, deberás establecer una nueva contraseña para volver a entrar al dashboard.</p>";
+    return buildBaseEmailLayout('Cambio de perfil detectado', 'Revisa tu cuenta si no reconoces esta actividad', $body);
+}
+
+function buildStudentEnrollmentEmailHtml(array $registration, $lmsUrl)
+{
+    $courseName = htmlspecialchars($registration['course_name'] ?? 'Tu curso');
+    $body = "<p>Hola <strong>" . htmlspecialchars($registration['nombre'] ?? '') . "</strong>,</p>";
+    $body .= "<p>Tu inscripción ha sido confirmada y tu cuenta de estudiante en el LMS está lista.</p>";
+    $body .= "<p><strong>Curso:</strong> " . $courseName . "</p>";
+    $body .= "<p>Para ingresar a la plataforma, haz clic en el siguiente botón:</p>";
+    $body .= "<p style='text-align:center;margin:24px 0;'><a href='" . htmlspecialchars($lmsUrl) . "' style='background:#4bc712;color:#ffffff;padding:14px 24px;text-decoration:none;border-radius:10px;display:inline-block;'>Ir al LMS</a></p>";
+    $body .= "<p>Si no pudiste iniciar sesión, usa el enlace de recuperación de contraseña de Moodle o contacta al soporte.</p>";
+    return buildBaseEmailLayout('Inscripción confirmada en el LMS', 'Tu acceso al curso está listo', $body);
+}
+
+function getAdminByPasswordResetToken(PDO $pdo, $token)
+{
+    ensurePlatformTables($pdo);
+    $stmt = $pdo->prepare("SELECT * FROM usuarios_admin WHERE password_reset_token = ? AND password_reset_expires_at >= NOW() LIMIT 1");
+    $stmt->execute([$token]);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+}
+
+function getAdminBySecurityAlertToken(PDO $pdo, $token)
+{
+    ensurePlatformTables($pdo);
+    $stmt = $pdo->prepare("SELECT * FROM usuarios_admin WHERE security_alert_token = ? AND security_alert_expires_at >= NOW() LIMIT 1");
+    $stmt->execute([$token]);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+}
+
+function blockAdminAndRequirePasswordReset(PDO $pdo, $adminId)
+{
+    $stmt = $pdo->prepare("UPDATE usuarios_admin SET is_blocked = 1 WHERE id = ?");
+    $stmt->execute([$adminId]);
+}
+
+function clearAdminResetTokens(PDO $pdo, $adminId)
+{
+    $stmt = $pdo->prepare("UPDATE usuarios_admin SET password_reset_token = NULL, password_reset_expires_at = NULL, security_alert_token = NULL, security_alert_expires_at = NULL WHERE id = ?");
+    $stmt->execute([$adminId]);
+}
+
+function syncCourseRegistrationToMoodle(PDO $pdo, $registrationId)
+{
+    $registrationId = (int) $registrationId;
+    if ($registrationId <= 0) {
+        return ['success' => false, 'error' => 'Registro inválido'];
+    }
+
+    $stmt = $pdo->prepare("SELECT cr.*, c.id_tipo, c.nombre AS course_name FROM course_registrations cr JOIN cursos c ON c.id = cr.course_id WHERE cr.id = ? LIMIT 1");
+    $stmt->execute([$registrationId]);
+    $registration = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$registration) {
+        return ['success' => false, 'error' => 'Registro no encontrado'];
+    }
+
+    // Obtener el ID correcto de Moodle basado en el tipo de curso y nivel
+    $moodleCourseId = getMoodleCourseIdForRegistration($pdo, $registration['course_id'], $registration['level_id']);
+    if (empty($moodleCourseId)) {
+        return ['success' => false, 'error' => 'El curso no está sincronizado con Moodle'];
+    }
+
+    $userResult = findOrCreateMoodleUser($pdo, $registration);
+    if (!$userResult['success']) {
+        return $userResult;
+    }
+
+    $moodleUserId = $userResult['moodle_user_id'];
+    $moodlePassword = $userResult['password'] ?? null;
+
+    // Guardar tanto moodle_user_id como moodle_course_id
+    $stmtUpdate = $pdo->prepare('UPDATE course_registrations SET moodle_user_id = ?, moodle_course_id = ? WHERE id = ?');
+    $stmtUpdate->execute([$moodleUserId, $moodleCourseId, $registrationId]);
+
+    $enrollResult = enrollMoodleStudent($pdo, array_merge($registration, [
+        'moodle_user_id' => $moodleUserId,
+        'moodle_course_id' => $moodleCourseId
+    ]));
+    if (!$enrollResult['success']) {
+        return $enrollResult;
+    }
+
+    $response = ['success' => true, 'moodle_user_id' => $moodleUserId, 'course_name' => $registration['course_name'] ?? 'Curso'];
+    if ($moodlePassword !== null) {
+        $response['password'] = $moodlePassword;
+    }
+    return $response;
 }
 
 function adminCan($adminUser, $permissionKey)
@@ -696,7 +1247,9 @@ function getCourseConfirmationQueue(PDO $pdo)
                cr.correo,
                cr.payment_confirmed,
                cr.confirmation_sent_at,
+               cr.moodle_user_id,
                c.nombre AS course_name,
+               c.moodle_course_id,
                n.nombre AS level_name,
                se.title AS event_title,
                se.event_date,
@@ -969,8 +1522,29 @@ function buildCourseConfirmationEmailHtml(array $row)
                 <strong>Distribución por fechas:</strong><br>{$distribucion}
             </td></tr>
         </table>
-        <p style='color:#333;font-size:15px;line-height:1.6;'>Si tienes alguna duda, responde a este correo y con gusto te apoyamos.</p>
     ";
+
+    if (!empty($row['moodle_user_id'])) {
+        $lmsUrl = rtrim(MOODLE_SITE_URL, '/');
+        $passwordInfo = '';
+        if (!empty($row['moodle_password'])) {
+            $passwordInfo = "<p style='margin:8px 0;'><strong>Contraseña temporal:</strong> " . htmlspecialchars($row['moodle_password']) . "</p>";
+        }
+        $lmsSection = "
+            <table width='100%' cellpadding='14' cellspacing='0' border='0' style='background:#e9f7ff;border-radius:8px;margin:20px 0;'>
+                <tr><td align='center'>
+                    <h2 style='margin:0 0 12px;color:#333;font-size:20px;'>Acceso al LMS</h2>
+                    <p style='margin:8px 0;'>Tu usuario en Moodle es tu correo electrónico.</p>
+                    {$passwordInfo}
+                    <p style='text-align:center;margin:16px 0 0;'><a href='" . htmlspecialchars($lmsUrl) . "' style='display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:14px 34px;border-radius:28px;font-weight:bold;'>Entrar al LMS</a></p>
+                    <p style='margin:16px 0 0;color:#555;font-size:14px;'>Al ingresar por primera vez, es posible que debas cambiar tu contraseña.</p>
+                </td></tr>
+            </table>
+        ";
+        $body .= $lmsSection;
+    }
+
+    $body .= "<p style='color:#333;font-size:15px;line-height:1.6;'>Si tienes alguna duda, responde a este correo y con gusto te apoyamos.</p>";
 
     return buildBaseEmailLayout('Inscripción confirmada', htmlspecialchars($courseTitle), $body);
 }
@@ -1145,6 +1719,23 @@ function sendPendingCourseConfirmations(PDO $pdo, $adminId = null, array $smtpCo
     $results = ['sent' => 0, 'errors' => []];
 
     foreach (getCourseConfirmationQueue($pdo) as $row) {
+        if (!empty($row['moodle_course_id']) && empty($row['moodle_user_id'])) {
+            $syncResult = syncCourseRegistrationToMoodle($pdo, $row['id']);
+            if ($syncResult['success']) {
+                $row['moodle_user_id'] = $syncResult['moodle_user_id'];
+                if (!empty($syncResult['password'])) {
+                    $row['moodle_password'] = $syncResult['password'];
+                }
+            } else {
+                $results['errors'][] = [
+                    'registration_id' => $row['id'],
+                    'correo' => $row['correo'],
+                    'error' => 'Moodle: ' . ($syncResult['error'] ?? 'No se pudo sincronizar el registro con Moodle.'),
+                ];
+                continue;
+            }
+        }
+
         $courseTitle = buildCourseDisplayName($row['course_name'] ?? '', $row['level_name'] ?? '');
         $subject = 'Inscripción confirmada - ' . $courseTitle;
         $html = buildCourseConfirmationEmailHtml($row);

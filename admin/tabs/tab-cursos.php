@@ -43,7 +43,7 @@ $iconosCursoDisponibles = [
                     <i class="fas fa-book"></i> Crear/Editar Curso
                 </div>
                 <div class="card-body">
-                    <form method="post" id="formCurso">
+                    <form method="post" id="formCurso" enctype="multipart/form-data">
                         <input type="hidden" name="accion" value="guardar_curso">
                         <input type="hidden" name="cursoId" id="cursoId">
                         <div class="mb-3">
@@ -63,39 +63,18 @@ $iconosCursoDisponibles = [
                             <small class="text-muted">Los cursos "por nivel" se mostrarán con selector de nivel en la página pública.</small>
                         </div>
                         <div class="mb-3" id="iconoSection">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <label class="form-label mb-0" for="cursoIconoSelectorToggle" style="cursor:pointer;" onclick="toggleSelectorIconosCurso()">
-                                    Icono FontAwesome
-                                </label>
-                                <button type="button" class="btn btn-sm btn-outline-secondary" id="cursoIconoSelectorToggle" onclick="toggleSelectorIconosCurso()">
-                                    Elegir icono
-                                </button>
-                            </div>
-                            <div class="input-group">
-                                <span class="input-group-text"><i id="iconoPreview" class="fas fa-book"></i></span>
-                                <input type="text" class="form-control" name="curso_icono" id="cursoIcono" placeholder="fa-book" value="fa-book">
-                            </div>
-                            <small class="text-muted d-block mt-2">Puedes escribir el código manualmente o elegirlo desde la lista visual.</small>
-                            <div id="cursoIconoSelectorPanel" class="border rounded p-3 mt-3" style="display:none; background:#f8fafc;">
-                                <div class="mb-3">
-                                    <input type="text" class="form-control" id="cursoIconoFiltro" placeholder="Buscar icono..." oninput="filtrarIconosCurso()">
+                            <label class="form-label">Imagen del curso</label>
+                            <div class="mb-3">
+                                <div id="imagenPreview" style="width: 100%; max-width: 300px; margin-bottom: 15px; border-radius: 8px; overflow: hidden; background: #f0f0f0; display: none;">
+                                    <img id="imagenPreviewImg" src="" alt="Vista previa" style="width: 100%; height: auto; object-fit: cover;">
                                 </div>
-                                <div class="d-flex flex-wrap gap-2" id="cursoIconoOptions">
-                                    <?php foreach ($iconosCursoDisponibles as $iconoCurso): ?>
-                                        <button
-                                            type="button"
-                                            class="btn btn-light btn-sm curso-icon-option"
-                                            data-icon="<?= htmlspecialchars($iconoCurso) ?>"
-                                            data-icon-label="<?= htmlspecialchars($iconoCurso) ?>"
-                                            onclick="seleccionarIconoCurso('<?= htmlspecialchars($iconoCurso, ENT_QUOTES, 'UTF-8') ?>')"
-                                            title="<?= htmlspecialchars($iconoCurso) ?>"
-                                        >
-                                            <i class="fas <?= htmlspecialchars($iconoCurso) ?>"></i>
-                                            <span><?= htmlspecialchars($iconoCurso) ?></span>
-                                        </button>
-                                    <?php endforeach; ?>
+                                <div class="input-group">
+                                    <input type="file" class="form-control" id="cursoImagen" name="curso_imagen" accept="image/jpeg,image/png,image/webp,image/gif" onchange="previewImagenCurso(event)">
+                                    <span class="input-group-text"><i class="fas fa-image"></i></span>
                                 </div>
                             </div>
+                            <small class="text-muted d-block">Formatos: JPG, PNG, WEBP o GIF. Tamaño máximo: 5MB. La imagen se mostrará en las listas de cursos.</small>
+                            <input type="hidden" id="cursoImagenActual" name="curso_imagen_actual" value="">
                         </div>
                         <div class="mb-3" id="cursoPrecioSection">
                             <label class="form-label">Precio normal (MXN)</label>
@@ -173,7 +152,7 @@ $iconosCursoDisponibles = [
             <table class="table table-hover table-striped">
                 <thead>
                     <tr>
-                        <th>Icono</th>
+                        <th>Imagen</th>
                         <th>Nombre</th>
                         <th>Descripción</th>
                         <th>Precio</th>
@@ -185,12 +164,18 @@ $iconosCursoDisponibles = [
                 <tbody>
                     <?php if (empty($cursosNormales)): ?>
                     <tr>
-                        <td colspan="5" class="text-center text-muted">No hay cursos normales. Crea uno usando el formulario.</td>
+                        <td colspan="7" class="text-center text-muted">No hay cursos normales. Crea uno usando el formulario.</td>
                     </tr>
                     <?php else: ?>
                     <?php foreach ($cursosNormales as $curso): ?>
                     <tr>
-                        <td><i class="fas <?= htmlspecialchars($curso['icono'] ?? 'fa-book') ?> fa-lg"></i></td>
+                        <td>
+                            <?php if (!empty($curso['imagen_url'])): ?>
+                                <img src="<?= htmlspecialchars($curso['imagen_url']) ?>" alt="<?= htmlspecialchars($curso['nombre']) ?>" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px;">
+                            <?php else: ?>
+                                <div style="width: 40px; height: 40px; background: #e0e0e0; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #999;">N/A</div>
+                            <?php endif; ?>
+                        </td>
                         <td><?= htmlspecialchars($curso['nombre']) ?></td>
                         <td><?= htmlspecialchars($curso['descripcion'] ?? '—') ?></td>
                         <td>
@@ -213,7 +198,7 @@ $iconosCursoDisponibles = [
                         </td>
                         <td><?= $curso['activo'] ? '<span class="badge bg-success">Sí</span>' : '<span class="badge bg-secondary">No</span>' ?></td>
                         <td class="table-actions">
-                            <i class="fas fa-edit text-primary" onclick="editarCurso(this.dataset.curso)" data-curso="<?= htmlspecialchars(json_encode($curso, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>"></i>
+                            <i class="fas fa-edit text-primary" onclick="editarCurso(this.dataset.curso)" data-curso="<?= htmlspecialchars(json_encode($curso, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>" style="cursor: pointer;"></i>
                             <?php if ($puedeEliminarRegistros): ?>
                             <form method="post" style="display:inline;" onsubmit="return confirm('¿Eliminar este curso?')">
                                 <input type="hidden" name="accion" value="eliminar_curso">
@@ -239,7 +224,7 @@ $iconosCursoDisponibles = [
             <table class="table table-hover table-striped">
                 <thead>
                     <tr>
-                        <th>Icono</th>
+                        <th>Imagen</th>
                         <th>Nombre</th>
                         <th>Descripción</th>
                         <th>Precios</th>
@@ -255,7 +240,13 @@ $iconosCursoDisponibles = [
                     <?php else: ?>
                     <?php foreach ($cursosPorNivel as $curso): ?>
                     <tr>
-                        <td><i class="fas <?= htmlspecialchars($curso['icono'] ?? 'fa-book') ?> fa-lg"></i></td>
+                        <td>
+                            <?php if (!empty($curso['imagen_url'])): ?>
+                                <img src="<?= htmlspecialchars($curso['imagen_url']) ?>" alt="<?= htmlspecialchars($curso['nombre']) ?>" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px;">
+                            <?php else: ?>
+                                <div style="width: 40px; height: 40px; background: #e0e0e0; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #999;">N/A</div>
+                            <?php endif; ?>
+                        </td>
                         <td><?= htmlspecialchars($curso['nombre']) ?></td>
                         <td><?= htmlspecialchars($curso['descripcion'] ?? '—') ?></td>
                         <td>
@@ -276,8 +267,8 @@ $iconosCursoDisponibles = [
                         </td>
                         <td><?= $curso['activo'] ? '<span class="badge bg-success">Sí</span>' : '<span class="badge bg-secondary">No</span>' ?></td>
                         <td class="table-actions">
-                            <i class="fas fa-edit text-primary" onclick="editarCurso(this.dataset.curso)" data-curso="<?= htmlspecialchars(json_encode($curso, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>"></i>
-                            <i class="fas fa-tags text-warning" onclick="editarPreciosNivel(<?= $curso['id'] ?>)" title="Editar precios por nivel"></i>
+                            <i class="fas fa-edit text-primary" onclick="editarCurso(this.dataset.curso)" data-curso="<?= htmlspecialchars(json_encode($curso, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>" style="cursor: pointer;"></i>
+                            <i class="fas fa-tags text-warning" onclick="editarPreciosNivel(<?= $curso['id'] ?>)" title="Editar precios por nivel" style="cursor: pointer;"></i>
                             <?php if ($puedeEliminarRegistros): ?>
                             <form method="post" style="display:inline;" onsubmit="return confirm('¿Eliminar este curso?')">
                                 <input type="hidden" name="accion" value="eliminar_curso">

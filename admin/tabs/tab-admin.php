@@ -11,7 +11,7 @@
                     <i class="fas fa-user-plus"></i> Crear Administrador
                 </div>
                 <div class="card-body">
-                    <form method="post" id="formAdmin">
+                    <form method="post" enctype="multipart/form-data" id="formAdmin">
                         <input type="hidden" name="accion" value="guardar_admin">
                         <input type="hidden" name="adminId" id="adminId">
                         <div class="mb-3">
@@ -19,17 +19,33 @@
                             <input type="text" class="form-control" name="admin_usuario" id="adminUsuario" required maxlength="50">
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Nombre</label>
-                            <input type="text" class="form-control" name="admin_nombre" id="adminNombre" maxlength="100">
+                            <label class="form-label">Correo electrónico *</label>
+                            <input type="email" class="form-control" name="admin_correo" id="adminCorreo" required maxlength="190">
                         </div>
-                        <div class="alert alert-secondary py-2">
-                            <div class="fw-semibold" id="adminRoleBadge">Se creará como administrador secundario</div>
-                            <div class="small text-muted">El administrador principal es único y corresponde al ID 1. Los administradores nuevos siempre se crean como secundarios.</div>
+                        <div class="mb-3">
+                            <label class="form-label">Nombre *</label>
+                            <input type="text" class="form-control" name="admin_nombre" id="adminNombre" required maxlength="100">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Avatar (opcional)</label>
+                            <input type="file" class="form-control" name="admin_avatar" id="adminAvatar" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+                            <div class="form-text">Si no se carga imagen, se asignará la imagen predeterminada.</div>
+                        </div>
+                        <div class="mb-3 form-check">
+                            <input class="form-check-input" type="checkbox" name="generar_password" id="generarPasswordCheck" onchange="toggleRandomPassword()">
+                            <label class="form-check-label" for="generarPasswordCheck">Generar contraseña aleatoria</label>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Contraseña <span id="requiredPassword">*</span></label>
                             <input type="password" class="form-control" name="admin_password" id="adminPassword" required minlength="6">
-                            <small class="text-muted">Mínimo 6 caracteres. Dejar vacío para no cambiar al editar.</small>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Confirmar contraseña</label>
+                            <input type="password" class="form-control" name="admin_confirm_password" id="adminConfirmPassword" minlength="6">
+                        </div>
+                        <div class="mb-3 alert alert-secondary py-2">
+                            <div class="fw-semibold" id="adminRoleBadge">Se creará como administrador secundario</div>
+                            <div class="small text-muted">El administrador principal es único y corresponde al ID 1. Los administradores nuevos siempre se crean como secundarios.</div>
                         </div>
                         <div class="mb-3 form-check form-switch">
                             <input class="form-check-input" type="checkbox" name="admin_activo" id="adminActivoCheck" checked>
@@ -53,7 +69,9 @@
                     <table class="table table-hover table-striped">
                         <thead>
                             <tr>
+                                <th>Avatar</th>
                                 <th>Usuario</th>
+                                <th>Correo</th>
                                 <th>Nombre</th>
                                 <th>Tipo</th>
                                 <th>Activo</th>
@@ -63,7 +81,11 @@
                         <tbody>
                             <?php foreach ($administradores as $admin): ?>
                             <tr>
+                                <td>
+                                    <img src="<?= getAdminAvatarUrl($admin) ?>" alt="Avatar" width="32" height="32" class="rounded-circle">
+                                </td>
                                 <td><?= htmlspecialchars($admin['usuario']) ?></td>
+                                <td><?= htmlspecialchars($admin['correo'] ?? '—') ?></td>
                                 <td><?= htmlspecialchars($admin['nombre'] ?? '—') ?></td>
                                 <td>
                                     <?php if ((int) $admin['id'] === 1): ?>
