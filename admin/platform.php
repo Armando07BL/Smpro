@@ -449,10 +449,18 @@ function storeCoursImage(array $file)
         return ['success' => false, 'error' => 'No se pudo guardar la imagen'];
     }
 
+    // Construir URL absoluta basada en el host actual cuando sea posible
+    $urlPath = '/img/curso_images/' . $fileName;
+    $absoluteUrl = $urlPath;
+    if (!empty($_SERVER['HTTP_HOST'])) {
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $absoluteUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . $urlPath;
+    }
+
     return [
         'success' => true,
         'filename' => $fileName,
-        'url' => '/img/curso_images/' . $fileName
+        'url' => $absoluteUrl
     ];
 }
 
@@ -503,7 +511,7 @@ function syncCourseToMoodle(PDO $pdo, $courseId)
         return ['success' => false, 'error' => 'Curso inválido'];
     }
 
-    $stmt = $pdo->prepare("SELECT id, nombre, descripcion, id_tipo, precio, stripe_link, moodle_course_id FROM cursos WHERE id = ? LIMIT 1");
+    $stmt = $pdo->prepare("SELECT id, nombre, descripcion, id_tipo, precio, stripe_link, moodle_course_id, imagen_url, imagen_archivo FROM cursos WHERE id = ? LIMIT 1");
     $stmt->execute([$courseId]);
     $course = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$course) {
@@ -511,6 +519,17 @@ function syncCourseToMoodle(PDO $pdo, $courseId)
     }
 
     $summary = trim($course['descripcion'] ?? '') ?: 'Curso creado desde SmPro';
+    // Normalizar imagen_url a URL absoluta si viene como ruta relativa
+    $imagenUrl = $course['imagen_url'] ?? null;
+    if (!empty($imagenUrl) && strpos($imagenUrl, '/') === 0 && !empty($_SERVER['HTTP_HOST'])) {
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $imagenUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . $imagenUrl;
+    }
+    // Si el curso tiene imagen subida, incrustarla en el summary para que Moodle la muestre (si lo permite)
+    if (!empty($imagenUrl)) {
+        $safeUrl = htmlspecialchars($imagenUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $summary .= "<br><img src=\"{$safeUrl}\" alt=\"" . htmlspecialchars($course['nombre']) . "\" style=\"max-width:100%;height:auto;\" />";
+    }
     $shortname = preg_replace('/[^A-Za-z0-9_-]+/', '-', strtolower($course['nombre']));
     if (strlen($shortname) > 50) {
         $shortname = substr($shortname, 0, 50);
@@ -526,7 +545,8 @@ function syncCourseToMoodle(PDO $pdo, $courseId)
         'courses[0][idnumber]' => 'smpro_' . $course['id'],
     ];
 
-    if (!empty($course['moodle_course_id'])) {
+    $isUpdate = !empty($course['moodle_course_id']);
+    if ($isUpdate) {
         $payload['courses[0][id]'] = $course['moodle_course_id'];
         $result = callMoodleApi('core_course_update_courses', $payload);
     } else {
@@ -538,12 +558,17 @@ function syncCourseToMoodle(PDO $pdo, $courseId)
     }
 
     $data = $result['data'];
-    if (isset($data[0]['id'])) {
-        $moodleId = (int) $data[0]['id'];
-    } elseif (isset($data['id'])) {
-        $moodleId = (int) $data['id'];
+    // Si era actualización, Moodle suele devolver booleano; usar el id local si ya existía
+    if ($isUpdate) {
+        $moodleId = (int) $course['moodle_course_id'];
     } else {
-        return ['success' => false, 'error' => 'No se recibió ID de Moodle'];
+        if (isset($data[0]['id'])) {
+            $moodleId = (int) $data[0]['id'];
+        } elseif (isset($data['id'])) {
+            $moodleId = (int) $data['id'];
+        } else {
+            return ['success' => false, 'error' => 'No se recibió ID de Moodle'];
+        }
     }
 
     $stmtUpdate = $pdo->prepare('UPDATE cursos SET moodle_course_id = ? WHERE id = ?');
@@ -717,7 +742,8 @@ function findOrCreateMoodleUser(PDO $pdo, array $registration)
     ];
     $searchResult = callMoodleApi('core_user_get_users', $payload);
     if ($searchResult['success'] && !empty($searchResult['data']['users'][0]['id'])) {
-        return ['success' => true, 'moodle_user_id' => (int) $searchResult['data']['users'][0]['id']];
+        $found = $searchResult['data']['users'][0];
+        return ['success' => true, 'moodle_user_id' => (int) $found['id'], 'username' => $found['username'] ?? $username];
     }
 
     $password = generateRandomPassword(12);
@@ -742,7 +768,7 @@ function findOrCreateMoodleUser(PDO $pdo, array $registration)
         return ['success' => false, 'error' => 'No se pudo crear usuario Moodle'];
     }
 
-    return ['success' => true, 'moodle_user_id' => (int) $createResult['data'][0]['id'], 'password' => $password];
+    return ['success' => true, 'moodle_user_id' => (int) $createResult['data'][0]['id'], 'password' => $password, 'username' => $username];
 }
 
 function enrollMoodleStudent(PDO $pdo, array $registration)
@@ -854,6 +880,7 @@ function syncCourseRegistrationToMoodle(PDO $pdo, $registrationId)
 
     $moodleUserId = $userResult['moodle_user_id'];
     $moodlePassword = $userResult['password'] ?? null;
+    $moodleUsername = $userResult['username'] ?? ($registration['correo'] ?? null);
 
     // Guardar tanto moodle_user_id como moodle_course_id
     $stmtUpdate = $pdo->prepare('UPDATE course_registrations SET moodle_user_id = ?, moodle_course_id = ? WHERE id = ?');
@@ -867,7 +894,7 @@ function syncCourseRegistrationToMoodle(PDO $pdo, $registrationId)
         return $enrollResult;
     }
 
-    $response = ['success' => true, 'moodle_user_id' => $moodleUserId, 'course_name' => $registration['course_name'] ?? 'Curso'];
+    $response = ['success' => true, 'moodle_user_id' => $moodleUserId, 'course_name' => $registration['course_name'] ?? 'Curso', 'username' => $moodleUsername];
     if ($moodlePassword !== null) {
         $response['password'] = $moodlePassword;
     }
@@ -1264,11 +1291,10 @@ function getCourseConfirmationQueue(PDO $pdo)
         FROM course_registrations cr
         JOIN cursos c ON c.id = cr.course_id
         LEFT JOIN niveles n ON n.id = cr.level_id
-        JOIN site_events se ON se.id = cr.event_id
+        LEFT JOIN site_events se ON se.id = cr.event_id
         WHERE cr.payment_confirmed = 1
           AND cr.confirmation_sent_at IS NULL
-          AND cr.status = 'scheduled'
-          AND se.active = 1
+          AND (se.id IS NULL OR se.active = 1)
         ORDER BY cr.created_at ASC
     ");
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -1515,6 +1541,18 @@ function buildCourseConfirmationEmailHtml(array $row)
                 <h2 style='margin:0 0 12px;color:#333;font-size:20px;'>Acceso a la sesión</h2>
                 <a href='" . htmlspecialchars((string) ($row['zoom_link'] ?? '#')) . "' style='display:inline-block;background:#4bc712;color:#fff;text-decoration:none;padding:14px 34px;border-radius:28px;font-weight:bold;'>Unirme al curso</a>
                 <p style='margin:16px 0 0;'><strong>ID de reunión:</strong> " . htmlspecialchars((string) ($row['meeting_id'] ?? 'Por definir')) . "<br><strong>Contraseña:</strong> " . htmlspecialchars((string) ($row['meeting_password'] ?? 'Por definir')) . "</p>
+
+                <!-- Credenciales Moodle si aplican -->
+                " . (
+                    (!empty($row['moodle_username']) || !empty($row['moodle_password']))
+                    ? "<div style='margin-top:18px;background:#fff;padding:16px;border-radius:8px;border:1px solid #e6e6e6;text-align:left;display:inline-block;'>" .
+                        "<p style='margin:0 0 8px;font-weight:600;color:#333;'>Acceso al LMS</p>" .
+                        "<p style='margin:0;font-size:15px;color:#333;'>Usuario: <strong>" . htmlspecialchars($row['moodle_username'] ?? $row['correo']) . "</strong></p>" .
+                        "<p style='margin:0;font-size:15px;color:#333;'>Contraseña temporal: <strong>" . htmlspecialchars($row['moodle_password'] ?? '') . "</strong></p>" .
+                        "<p style='margin:8px 0 0;font-size:13px;color:#666;'>Al ingresar por primera vez, se te pedirá cambiar la contraseña.</p>" .
+                    "</div>"
+                    : ""
+                ) . "
             </td></tr>
         </table>
         <table width='100%' cellpadding='14' cellspacing='0' border='0' style='background:#fff3cd;border-radius:8px;margin:20px 0;'>
@@ -1525,10 +1563,13 @@ function buildCourseConfirmationEmailHtml(array $row)
     ";
 
     if (!empty($row['moodle_user_id'])) {
-        $lmsUrl = rtrim(MOODLE_SITE_URL, '/');
+        $lmsUrl = rtrim(MOODLE_SITE_URL, '/') . '/login/index.php';
         $passwordInfo = '';
         if (!empty($row['moodle_password'])) {
             $passwordInfo = "<p style='margin:8px 0;'><strong>Contraseña temporal:</strong> " . htmlspecialchars($row['moodle_password']) . "</p>";
+        } else {
+            $passwordInfo = "<p style='margin:8px 0;color:#555;font-size:15px;'>Si ya tenías cuenta en Moodle, usa la opción " .
+                "<strong>Olvidé mi contraseña</strong> en el sitio de Moodle para recuperar el acceso.</p>";
         }
         $lmsSection = "
             <table width='100%' cellpadding='14' cellspacing='0' border='0' style='background:#e9f7ff;border-radius:8px;margin:20px 0;'>
@@ -1725,6 +1766,9 @@ function sendPendingCourseConfirmations(PDO $pdo, $adminId = null, array $smtpCo
                 $row['moodle_user_id'] = $syncResult['moodle_user_id'];
                 if (!empty($syncResult['password'])) {
                     $row['moodle_password'] = $syncResult['password'];
+                }
+                if (!empty($syncResult['username'])) {
+                    $row['moodle_username'] = $syncResult['username'];
                 }
             } else {
                 $results['errors'][] = [

@@ -287,7 +287,7 @@ $todosLosCursos = $pdo->query("SELECT id, nombre FROM cursos WHERE activo = 1 OR
 // Include precio/link desde socio_curso como fallback para cursos normales
 $cursos = $pdo->query("
     SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo,
-           c.precio, c.stripe_link, tc.nombre as tipo_nombre
+           c.precio, c.stripe_link, c.imagen_archivo, c.imagen_url, tc.nombre as tipo_nombre
     FROM cursos c
     JOIN tipos_curso tc ON c.id_tipo = tc.id
     ORDER BY c.id_tipo, c.nombre
@@ -297,7 +297,7 @@ $cursos = $pdo->query("
 // Include precio/link desde socio_curso como fallback
 $cursosNormales = $pdo->query("
     SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo,
-           c.precio, c.stripe_link
+           c.precio, c.stripe_link, c.imagen_archivo, c.imagen_url
     FROM cursos c
     WHERE c.id_tipo = 1
     ORDER BY c.nombre
@@ -307,7 +307,7 @@ $cursosNormales = $pdo->query("
 // Include precio/link desde curso_nivel como fallback
 $cursosPorNivel = $pdo->query("
     SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.id_tipo,
-           c.precio, c.stripe_link
+           c.precio, c.stripe_link, c.imagen_archivo, c.imagen_url
     FROM cursos c
     WHERE c.id_tipo = 2
     ORDER BY c.nombre

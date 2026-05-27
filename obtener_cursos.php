@@ -15,7 +15,7 @@ try {
     $tipoPorNivelId = array_search('por_nivel', $tipos, true);
 
     $stmtNormales = $pdo->prepare("
-        SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.precio, c.stripe_link, tc.nombre AS tipo
+        SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.precio, c.stripe_link, c.imagen_archivo, c.imagen_url, tc.nombre AS tipo
         FROM cursos c
         JOIN tipos_curso tc ON c.id_tipo = tc.id
         WHERE c.id_tipo = ? AND c.activo = 1
@@ -25,7 +25,7 @@ try {
     $cursosNormales = $stmtNormales->fetchAll(PDO::FETCH_ASSOC);
 
     $stmtPorNivel = $pdo->prepare("
-        SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.precio, c.stripe_link, tc.nombre AS tipo
+        SELECT c.id, c.nombre, c.descripcion, c.icono, c.activo, c.precio, c.stripe_link, c.imagen_archivo, c.imagen_url, tc.nombre AS tipo
         FROM cursos c
         JOIN tipos_curso tc ON c.id_tipo = tc.id
         WHERE c.id_tipo = ? AND c.activo = 1
@@ -69,13 +69,25 @@ try {
         ];
     }
 
+    // Asegurar que imagen_url sea absoluta para el front-end
+    $base = '';
+    if (!empty($_SERVER['HTTP_HOST'])) {
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $base = $scheme . '://' . $_SERVER['HTTP_HOST'];
+    }
     foreach ($cursosNormales as &$curso) {
+        if (!empty($curso['imagen_url']) && strpos($curso['imagen_url'], '/') === 0 && $base !== '') {
+            $curso['imagen_url'] = $base . $curso['imagen_url'];
+        }
         $curso['socios'] = $sociosPorCurso[$curso['id']] ?? [];
         $curso['tiene_socio'] = !empty($curso['socios']);
     }
     unset($curso);
 
     foreach ($cursosPorNivel as &$curso) {
+        if (!empty($curso['imagen_url']) && strpos($curso['imagen_url'], '/') === 0 && $base !== '') {
+            $curso['imagen_url'] = $base . $curso['imagen_url'];
+        }
         $curso['socios'] = $sociosPorCurso[$curso['id']] ?? [];
         $curso['niveles'] = $nivelesPorCurso[$curso['id']] ?? [];
         $curso['tiene_socio'] = !empty($curso['socios']);

@@ -26,3 +26,12 @@
 [25-Apr-2026 10:46:40 America/Mexico_City] Correo enviado a armandoalukard@hotmail.com correctamente.
 [27-Apr-2026 13:22:47 America/Mexico_City] Correo enviado a contacto@smpro.mx correctamente.
 [27-Apr-2026 13:22:57 America/Mexico_City] Correo enviado a jnavarro@smpro.mx correctamente.
+[20-May-2026 00:06:52 America/Mexico_City] Correo enviado a contacto@smpro.mx correctamente.
+[20-May-2026 00:06:56 America/Mexico_City] Correo enviado a isabel.barran@cuautitlan.unam.mx correctamente.
+[27-May-2026 12:44:43 America/Mexico_City] PHP Fatal error:  Cannot declare class PHPMailer\PHPMailer\Exception, because the name is already in use in /home/u274804667/domains/smpro.mx/public_html/PHPMailer/src/Exception.php on line 0
+[27-May-2026 12:45:00 America/Mexico_City] PHP Fatal error:  Cannot declare class PHPMailer\PHPMailer\Exception, because the name is already in use in /home/u274804667/domains/smpro.mx/public_html/PHPMailer/src/Exception.php on line 0
+[27-May-2026 13:06:02 America/Mexico_City] PHP Fatal error:  Cannot declare class PHPMailer\PHPMailer\Exception, because the name is already in use in /home/u274804667/domains/smpro.mx/public_html/PHPMailer/src/Exception.php on line 0
+[27-May-2026 13:08:34 America/Mexico_City] PHP Fatal error:  Cannot declare class PHPMailer\PHPMailer\Exception, because the name is already in use in /home/u274804667/domains/smpro.mx/public_html/PHPMailer/src/Exception.php on line 0
+[27-May-2026 13:11:15 America/Mexico_City] PHP Fatal error:  Cannot declare class PHPMailer\PHPMailer\Exception, because the name is already in use in /home/u274804667/domains/smpro.mx/public_html/PHPMailer/src/Exception.php on line 0
+[27-May-2026 13:16:19 America/Mexico_City] PHP Fatal error:  Cannot declare class PHPMailer\PHPMailer\Exception, because the name is already in use in /home/u274804667/domains/smpro.mx/public_html/PHPMailer/src/Exception.php on line 0
+[27-May-2026 13:16:35 America/Mexico_City] PHP Fatal error:  Cannot declare class PHPMailer\PHPMailer\Exception, because the name is already in use in /home/u274804667/domains/smpro.mx/public_html/PHPMailer/src/Exception.php on line 0

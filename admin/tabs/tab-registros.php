@@ -324,6 +324,9 @@ $totalCursosCertificados = count(array_filter($courseRegistrationsDetail, static
             <span class="small">Pagos, asistencia, confirmaciones y certificados</span>
         </div>
         <div class="card-body">
+            <div class="alert alert-info small mb-4">
+                Marca un registro como <strong>Pagado</strong> solo después de verificar el cobro en Stripe. Al confirmar el pago, el sistema creará el usuario en Moodle, lo matriculará en el curso y enviará un correo con acceso al LMS.
+            </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
                     <thead>
